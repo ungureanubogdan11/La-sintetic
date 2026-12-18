@@ -15,5 +15,4 @@ CREATE TABLE users (
     updated_at         TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
--- E-mail is the login identifier: unique regardless of case.
 CREATE UNIQUE INDEX users_email_lower_uq ON users (lower(email));
