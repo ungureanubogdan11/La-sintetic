@@ -34,6 +34,10 @@ func New(kind Kind, msg string) *Error { return &Error{Kind: kind, Message: msg}
 func Invalid(msg string, details any) *Error {
 	return &Error{Kind: KindInvalid, Message: msg, Details: details}
 }
+
+func InvalidFields(fields map[string]string) *Error {
+	return Invalid("validation failed", fields)
+}
 func Unauthorized(msg string) *Error { return New(KindUnauthorized, msg) }
 func Forbidden(msg string) *Error    { return New(KindForbidden, msg) }
 func NotFound(msg string) *Error     { return New(KindNotFound, msg) }

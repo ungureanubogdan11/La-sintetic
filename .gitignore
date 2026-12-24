@@ -14,3 +14,5 @@ src/bin/
 # Node
 node_modules/
 dist/
+
+*.docx

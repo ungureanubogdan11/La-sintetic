@@ -12,12 +12,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/ungureanubogdan11/La-sintetic/src/internal/apperror"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/config"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/database"
-	"github.com/ungureanubogdan11/La-sintetic/src/internal/handlers"
-	"github.com/ungureanubogdan11/La-sintetic/src/internal/httpx"
-	"github.com/ungureanubogdan11/La-sintetic/src/internal/middleware"
+	"github.com/ungureanubogdan11/La-sintetic/src/internal/router"
 )
 
 func main() {
@@ -47,20 +44,10 @@ func run() error {
 		defer sqlDB.Close()
 	}
 
-	health := handlers.NewHealthHandler(db)
-
-	r := gin.New()
-	r.Use(gin.Logger(), middleware.Recovery())
-	r.HandleMethodNotAllowed = true
-	r.NoRoute(func(c *gin.Context) { httpx.Error(c, apperror.NotFound("route not found")) })
-	r.NoMethod(func(c *gin.Context) {
-		c.AbortWithStatusJSON(http.StatusMethodNotAllowed, gin.H{"error": httpx.ErrorBody{
-			Code: "method_not_allowed", Message: "method not allowed",
-		}})
-	})
-
-	api := r.Group("/api")
-	health.Register(api)
+	r, err := router.New(cfg, db)
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

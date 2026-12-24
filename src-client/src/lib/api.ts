@@ -1,3 +1,5 @@
+import { getToken } from './token'
+
 export interface PageMeta {
   page: number
   page_size: number
@@ -33,9 +35,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<ApiSuccess<T>> {
+  const token = getToken()
   const res = await fetch(path, {
     ...init,
-    headers: { Accept: 'application/json', ...init?.headers },
+    headers: {
+      Accept: 'application/json',
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...init?.headers,
+    },
   })
 
   if (res.status === 204) {
@@ -58,4 +65,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<ApiSuccess<
 
 export function apiGet<T>(path: string): Promise<ApiSuccess<T>> {
   return request<T>(path)
+}
+
+export function apiPost<T>(path: string, body?: unknown): Promise<ApiSuccess<T>> {
+  return request<T>(path, {
+    method: 'POST',
+    ...(body !== undefined && {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+  })
 }

@@ -3,6 +3,8 @@ package database
 import (
 	"context"
 	"fmt"
+	"log"
+	"os"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -19,7 +21,13 @@ func Connect(ctx context.Context, cfg config.Config) (*gorm.DB, error) {
 	}
 
 	db, err := gorm.Open(postgres.Open(cfg.DB.DSN()), &gorm.Config{
-		Logger:         logger.Default.LogMode(logLevel),
+		Logger: logger.New(log.New(os.Stdout, "\r\n", log.LstdFlags), logger.Config{
+			SlowThreshold:             200 * time.Millisecond,
+			LogLevel:                  logLevel,
+			IgnoreRecordNotFoundError: true,
+			ParameterizedQueries:      true, // keep password hashes and personal data out of the logs
+			Colorful:                  true,
+		}),
 		TranslateError: true,
 		NowFunc:        func() time.Time { return time.Now().UTC() },
 	})

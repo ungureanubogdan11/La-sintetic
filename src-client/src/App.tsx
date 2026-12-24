@@ -1,77 +1,62 @@
 import { useEffect, useState } from 'react'
-import { ApiError, apiGet } from './lib/api'
-
-interface Health {
-  status: string
-  database: string
-}
+import AccountPanel from './components/AccountPanel'
+import AuthForm from './components/AuthForm'
+import { ApiError } from './lib/api'
+import { fetchMe, logout, type Account } from './lib/auth'
+import { clearToken, getToken } from './lib/token'
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'ok'; health: Health }
-  | { kind: 'error'; message: string }
-
-function StatusDot({ up }: { up: boolean }) {
-  return (
-    <span
-      className={`inline-block size-2.5 rounded-full ${up ? 'bg-emerald-500' : 'bg-red-500'}`}
-      aria-hidden
-    />
-  )
-}
+  | { kind: 'guest' }
+  | { kind: 'member'; account: Account }
+  | { kind: 'error' }
 
 export default function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' })
+  const [state, setState] = useState<State>(() => ({ kind: getToken() ? 'loading' : 'guest' }))
 
+  // Restore the session after a page reload. Only a 401 means the token is no longer good.
   useEffect(() => {
-    apiGet<Health>('/api/health')
-      .then((res) => setState({ kind: 'ok', health: res.data }))
-      .catch((err: unknown) =>
-        setState({
-          kind: 'error',
-          message: err instanceof ApiError ? err.message : 'API unreachable',
-        }),
-      )
+    if (!getToken()) return
+    fetchMe()
+      .then((account) => setState({ kind: 'member', account }))
+      .catch((err: unknown) => {
+        if (err instanceof ApiError && err.status === 401) {
+          clearToken()
+          setState({ kind: 'guest' })
+        } else {
+          setState({ kind: 'error' })
+        }
+      })
   }, [])
+
+  function handleLogout() {
+    void logout()
+    setState({ kind: 'guest' })
+  }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-slate-800">
-      <section className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="w-full max-w-sm">
         <h1 className="text-2xl font-semibold text-emerald-700">La Sintetic</h1>
         <p className="mt-1 text-sm text-slate-500">
           Organizarea meciurilor de fotbal pe teren sintetic
         </p>
 
-        <dl className="mt-6 space-y-2 text-sm">
-          {state.kind === 'loading' && <p className="text-slate-500">Se verifică API-ul…</p>}
-
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          {state.kind === 'loading' && <p className="text-sm text-slate-500">Se încarcă…</p>}
           {state.kind === 'error' && (
-            <div className="flex items-center gap-2">
-              <StatusDot up={false} />
-              <span>{state.message}</span>
-            </div>
+            <p role="alert" className="text-sm text-red-700">
+              Serverul nu poate fi contactat. Reîncarcă pagina.
+            </p>
           )}
-
-          {state.kind === 'ok' && (
-            <>
-              <div className="flex items-center justify-between">
-                <dt>API</dt>
-                <dd className="flex items-center gap-2">
-                  <StatusDot up={state.health.status === 'ok'} />
-                  {state.health.status}
-                </dd>
-              </div>
-              <div className="flex items-center justify-between">
-                <dt>Bază de date</dt>
-                <dd className="flex items-center gap-2">
-                  <StatusDot up={state.health.database === 'up'} />
-                  {state.health.database}
-                </dd>
-              </div>
-            </>
+          {state.kind === 'guest' && (
+            <AuthForm onSuccess={(account) => setState({ kind: 'member', account })} />
           )}
-        </dl>
-      </section>
+          {state.kind === 'member' && (
+            <AccountPanel account={state.account} onLogout={handleLogout} />
+          )}
+        </section>
+      </div>
     </main>
   )
 }

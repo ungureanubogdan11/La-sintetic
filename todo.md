@@ -1,3 +1,14 @@
+# 2026-12-24
+
+- added CI (GitHub Actions): backend, database and frontend checks, plus `src/migrations/tests/schema_test.sql`
+- added JWT auth: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
+  - `AuthRequired` and `RequireRole` middleware
+  - `POST /api/auth/logout`: revokes all the user's tokens through `users.token_version` (migration 000004)
+  - routes moved from `main.go` to `src/internal/router/`
+  - SQL logs no longer include values (password hashes, emails)
+- added integration tests on a separate `lasintetic_test` database (`go test -short ./...` skips them)
+- added login / register / account page in `src-client/`
+
 # 2026-11-26
 
 - created frontend in `src-client/` (React 19 + TypeScript + Tailwind v4, scaffolded with Vite 8)

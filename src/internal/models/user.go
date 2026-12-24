@@ -26,6 +26,7 @@ type User struct {
 	AvatarURL         *string
 	PreferredPosition *Position `gorm:"type:player_position"`
 	IsPublic          bool      `gorm:"not null;default:true"`
+	TokenVersion      int       `gorm:"not null;default:1"`
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
