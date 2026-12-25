@@ -23,6 +23,7 @@ func (h *AuthHandler) Register(r gin.IRouter) {
 	g.POST("/register", h.register)
 	g.POST("/login", h.login)
 	g.POST("/logout", middleware.AuthRequired(h.auth), h.logout)
+	g.POST("/password", middleware.AuthRequired(h.auth), h.changePassword)
 	g.GET("/me", middleware.AuthRequired(h.auth), h.me)
 }
 
@@ -35,6 +36,11 @@ type registerRequest struct {
 type loginRequest struct {
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password" binding:"required"`
+}
+
+type changePasswordRequest struct {
+	CurrentPassword string `json:"current_password" binding:"required"`
+	NewPassword     string `json:"new_password" binding:"required,min=8"`
 }
 
 type sessionResponse struct {
@@ -81,6 +87,21 @@ func (h *AuthHandler) logout(c *gin.Context) {
 		return
 	}
 	httpx.NoContent(c)
+}
+
+func (h *AuthHandler) changePassword(c *gin.Context) {
+	var req changePasswordRequest
+	if err := httpx.BindJSON(c, &req); err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	session, err := h.auth.ChangePassword(
+		c.Request.Context(), middleware.CurrentUser(c).ID, req.CurrentPassword, req.NewPassword)
+	if err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	httpx.OK(c, newSessionResponse(session))
 }
 
 func (h *AuthHandler) me(c *gin.Context) {

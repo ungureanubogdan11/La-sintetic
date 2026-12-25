@@ -21,9 +21,10 @@ func NewRegistrationHandler(registrations *services.RegistrationService, auth mi
 }
 
 func (h *RegistrationHandler) Register(r gin.IRouter) {
+	r.GET("/matches/:id/registrations", middleware.AuthOptional(h.auth), h.list)
+
 	member := r.Group("", middleware.AuthRequired(h.auth))
 	member.POST("/matches/:id/registrations", h.join)
-	member.GET("/matches/:id/registrations", h.list)
 	member.DELETE("/matches/:id/registrations/me", h.withdraw)
 	member.DELETE("/matches/:id/registrations/:userId", middleware.RequireRole(models.RoleAdmin), h.remove)
 	member.GET("/users/me/registrations", h.listMine)
@@ -33,12 +34,15 @@ type joinMatchRequest struct {
 	Position models.Position `json:"position" binding:"required,oneof=goalkeeper field"`
 }
 
+type playerResponse struct {
+	ID        uint64  `json:"id"`
+	Name      string  `json:"name"`
+	AvatarURL *string `json:"avatar_url"`
+}
+
 type registrationResponse struct {
-	ID   uint64 `json:"id"`
-	User struct {
-		ID   uint64 `json:"id"`
-		Name string `json:"name"`
-	} `json:"user"`
+	ID            uint64                    `json:"id"`
+	User          *playerResponse           `json:"user"` // null when the viewer may not see it
 	Position      models.Position           `json:"position"`
 	Status        models.RegistrationStatus `json:"status"`
 	WaitlistPlace *int                      `json:"waitlist_place"`
@@ -53,8 +57,9 @@ func newRegistrationResponse(r *models.RegistrationDetails) registrationResponse
 		WaitlistPlace: r.WaitlistPlace,
 		CreatedAt:     r.CreatedAt,
 	}
-	res.User.ID = r.UserID
-	res.User.Name = r.UserName
+	if r.UserVisible {
+		res.User = &playerResponse{ID: r.UserID, Name: r.UserName, AvatarURL: avatarURL(r.UserAvatar)}
+	}
 	return res
 }
 
@@ -109,7 +114,7 @@ func (h *RegistrationHandler) list(c *gin.Context) {
 	if !ok {
 		return
 	}
-	registrations, err := h.registrations.ListByMatch(c.Request.Context(), id)
+	registrations, err := h.registrations.ListByMatch(c.Request.Context(), middleware.CurrentUser(c), id)
 	if err != nil {
 		httpx.Error(c, err)
 		return

@@ -13,10 +13,15 @@ import (
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/middleware"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/repositories"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/services"
+	"github.com/ungureanubogdan11/La-sintetic/src/internal/storage"
 )
 
 func New(cfg config.Config, db *gorm.DB) (*gin.Engine, error) {
 	users := repositories.NewUserRepository(db)
+	files, err := storage.New(cfg.S3)
+	if err != nil {
+		return nil, err
+	}
 
 	auth, err := services.NewAuthService(users, cfg.JWTSecret, cfg.JWTTTL)
 	if err != nil {
@@ -44,6 +49,7 @@ func New(cfg config.Config, db *gorm.DB) (*gin.Engine, error) {
 	handlers.NewAuthHandler(auth).Register(api)
 	matches.Register(api)
 	handlers.NewRegistrationHandler(registrations, auth).Register(api)
+	handlers.NewProfileHandler(services.NewProfileService(users, files), auth).Register(api)
 	handlers.NewAdminUserHandler(services.NewUserService(users), auth).Register(api)
 
 	return r, nil

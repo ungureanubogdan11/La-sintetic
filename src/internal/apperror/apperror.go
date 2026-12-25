@@ -11,6 +11,7 @@ const (
 	KindNotFound     Kind = "not_found"      // 404
 	KindConflict     Kind = "conflict"       // 409
 	KindInternal     Kind = "internal_error" // 500
+	KindUnavailable  Kind = "unavailable"    // 503
 )
 
 type Error struct {
@@ -44,6 +45,10 @@ func NotFound(msg string) *Error     { return New(KindNotFound, msg) }
 func Conflict(msg string) *Error     { return New(KindConflict, msg) }
 func Internal(err error) *Error {
 	return &Error{Kind: KindInternal, Message: "internal server error", Err: err}
+}
+
+func Unavailable(msg string, err error) *Error {
+	return &Error{Kind: KindUnavailable, Message: msg, Err: err}
 }
 
 func As(err error) *Error {

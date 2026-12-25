@@ -9,7 +9,7 @@ Aplicație web propusă pentru organizarea meciurilor de fotbal pe teren sinteti
 - **Înscrieri pe posturi.** Jucătorul va alege portar sau jucător de câmp. La 5 contra 5 vor fi disponibile două locuri de portar și opt de câmp. Un jucător va putea avea o singură înscriere activă la același meci.
 - **Listă de așteptare.** După ocuparea unui post, înscrierile pentru acel post vor intra în așteptare, în ordine cronologică. La retragerea unui participant înainte de ora de început, primul jucător în așteptare pe postul eliberat va fi confirmat automat.
 - **Cost pe jucător.** Estimarea va fi tariful total împărțit la numărul de jucători confirmați și se va actualiza după fiecare schimbare. Până la prima confirmare se va afișa doar tariful total.
-- **Profiluri publice sau private.** Membrii își vor putea edita numele, e-mailul, fotografia, descrierea și postul preferat. Proprietarul va avea acces la propriul profil. Pentru un profil privat, descrierea și postul preferat vor fi vizibile și administratorului și colegilor confirmați la un meci comun. E-mailul va fi folosit pentru autentificare.
+- **Profiluri publice sau private.** Membrii își vor putea edita numele, e-mailul, fotografia și vizibilitatea profilului. Un profil public va fi vizibil oricui. Un profil privat va fi vizibil doar proprietarului, administratorului și colegilor confirmați la un meci comun, iar ceilalți vor vedea „Anonim” în locul numelui. E-mailul va fi folosit pentru autentificare și nu va apărea pe profil.
 
 ## Roluri
 
@@ -28,7 +28,8 @@ Organizatorul este membrul care a creat meciul. Drepturile sale de organizare se
 - **JWT și bcrypt** pentru autentificare și stocarea parolelor. Middleware-ul va verifica tokenul și rolul, iar serviciile vor verifica proprietarul resursei.
 - **Validare în interfață și pe server** pentru câmpuri obligatorii, tarif și interval orar. Serverul va verifica disponibilitatea în momentul confirmării pentru a preveni ocuparea simultană a ultimului loc.
 - **Răspunsuri JSON standardizate** și coduri HTTP pentru succes, date invalide, autentificare necesară, acces interzis, resurse inexistente și erori interne.
-- **Date demonstrative** cu meciuri în mai multe orașe, profiluri publice și private și înscrieri confirmate sau în așteptare.
+- **SeaweedFS**, compatibil S3, pentru stocarea fotografiilor de profil.
+- **Date demonstrative** cu meciuri în mai multe orașe și înscrieri confirmate sau în așteptare.
 
 ## Exemplu pentru demonstrație
 
@@ -69,6 +70,8 @@ src/
 │  ├─ repositories/    acces la date
 │  ├─ models/          entități GORM
 │  ├─ middleware/      recovery, autentificare JWT, RBAC
+│  ├─ picture/         prelucrarea fotografiilor de profil
+│  ├─ storage/         stocarea fișierelor (S3)
 │  ├─ apperror/        erori de domeniu (independente de HTTP)
 │  └─ httpx/           răspunsuri JSON standardizate
 ├─ migrations/         scripturi golang-migrate

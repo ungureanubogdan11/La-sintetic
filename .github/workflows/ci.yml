@@ -35,11 +35,11 @@ jobs:
           fi
       - run: go vet ./...
       - run: go build ./...
-      - name: Start Postgres
+      - name: Start Postgres and storage
         working-directory: .
         run: |
           cp .env.example .env
-          docker compose up -d --wait postgres
+          docker compose up -d --wait postgres storage
       - run: go test -count=1 ./...
 
   database:

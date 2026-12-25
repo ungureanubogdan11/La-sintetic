@@ -49,9 +49,9 @@ func (r *MatchRepository) Create(ctx context.Context, match *models.Match) error
 	})
 }
 
-func (r *MatchRepository) FindDetails(ctx context.Context, id, viewerID uint64) (*models.MatchDetails, error) {
+func (r *MatchRepository) FindDetails(ctx context.Context, id uint64, viewer Viewer) (*models.MatchDetails, error) {
 	var match models.MatchDetails
-	err := r.details(ctx, viewerID).Where("matches.id = ?", id).Select(detailColumns).Take(&match).Error
+	err := r.details(ctx, viewer).Where("matches.id = ?", id).Select(detailColumns).Take(&match).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
@@ -61,8 +61,8 @@ func (r *MatchRepository) FindDetails(ctx context.Context, id, viewerID uint64) 
 	return &match, nil
 }
 
-func (r *MatchRepository) List(ctx context.Context, viewerID uint64, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx, viewerID)
+func (r *MatchRepository) List(ctx context.Context, viewer Viewer, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, viewer)
 	switch f.State {
 	case models.StateUpcoming:
 		q = q.Where("matches.status = 'scheduled' AND matches.starts_at > ?", now)
@@ -110,13 +110,13 @@ func (r *MatchRepository) List(ctx context.Context, viewerID uint64, now time.Ti
 	return page(q, order, limit, offset)
 }
 
-func (r *MatchRepository) ListByOrganizer(ctx context.Context, organizerID uint64, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx, organizerID).Where("matches.organizer_id = ?", organizerID)
+func (r *MatchRepository) ListByOrganizer(ctx context.Context, organizer Viewer, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, organizer).Where("matches.organizer_id = ?", organizer.ID)
 	return page(q, "matches.starts_at DESC, matches.id DESC", limit, offset)
 }
 
-func (r *MatchRepository) ListByPlayer(ctx context.Context, playerID uint64, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx, playerID).Where("reg.id IS NOT NULL")
+func (r *MatchRepository) ListByPlayer(ctx context.Context, player Viewer, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, player).Where("reg.id IS NOT NULL")
 	return page(q, "matches.starts_at DESC, matches.id DESC", limit, offset)
 }
 
@@ -174,12 +174,13 @@ func lockMatch(tx *gorm.DB, id uint64) (*models.Match, error) {
 	return &match, nil
 }
 
-const detailColumns = "matches.*, users.name AS organizer_name, signups.*, " +
+const detailColumns = "matches.*, users.name AS organizer_name, visibility.visible AS organizer_visible, signups.*, " +
 	"reg.position AS my_position, reg.status AS my_status, " + waitlistPlaceSQL + " AS my_waitlist_place"
 
-func (r *MatchRepository) details(ctx context.Context, viewerID uint64) *gorm.DB {
+func (r *MatchRepository) details(ctx context.Context, viewer Viewer) *gorm.DB {
 	return r.db.WithContext(ctx).Table("matches").
 		Joins("JOIN users ON users.id = matches.organizer_id").
+		Joins(visibilityJoin, viewer.IsAdmin, viewer.ID, viewer.ID).
 		Joins(`CROSS JOIN LATERAL (
 			SELECT count(*) FILTER (WHERE r.status = 'confirmed' AND r.position = 'goalkeeper') AS confirmed_goalkeepers,
 			       count(*) FILTER (WHERE r.status = 'confirmed' AND r.position = 'field')      AS confirmed_field,
@@ -187,7 +188,7 @@ func (r *MatchRepository) details(ctx context.Context, viewerID uint64) *gorm.DB
 			FROM registrations r
 			WHERE r.match_id = matches.id
 		) signups`).
-		Joins("LEFT JOIN registrations reg ON reg.match_id = matches.id AND reg.user_id = ? AND reg.status <> 'withdrawn'", viewerID)
+		Joins("LEFT JOIN registrations reg ON reg.match_id = matches.id AND reg.user_id = ? AND reg.status <> 'withdrawn'", viewer.ID)
 }
 
 func page(q *gorm.DB, order string, limit, offset int) ([]models.MatchDetails, int64, error) {

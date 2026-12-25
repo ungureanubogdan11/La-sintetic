@@ -20,12 +20,14 @@ type myRegistrationResponse struct {
 	WaitlistPlace *int                      `json:"waitlist_place"`
 }
 
+type organizerResponse struct {
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
+}
+
 type matchResponse struct {
-	ID        uint64 `json:"id"`
-	Organizer struct {
-		ID   uint64 `json:"id"`
-		Name string `json:"name"`
-	} `json:"organizer"`
+	ID         uint64             `json:"id"`
+	Organizer  *organizerResponse `json:"organizer"` // null when the viewer may not see it
 	Venue      string             `json:"venue"`
 	City       string             `json:"city"`
 	StartsAt   time.Time          `json:"starts_at"`
@@ -67,8 +69,9 @@ func newMatchResponse(m *models.MatchDetails, now time.Time) matchResponse {
 		CreatedAt:     m.CreatedAt,
 		UpdatedAt:     m.UpdatedAt,
 	}
-	res.Organizer.ID = m.OrganizerID
-	res.Organizer.Name = m.OrganizerName
+	if m.OrganizerVisible {
+		res.Organizer = &organizerResponse{ID: m.OrganizerID, Name: m.OrganizerName}
+	}
 	res.Slots.Goalkeeper = slotsResponse{Total: slots.Goalkeeper, Free: max(0, slots.Goalkeeper-m.ConfirmedGoalkeepers)}
 	res.Slots.Field = slotsResponse{Total: slots.Field, Free: max(0, slots.Field-m.ConfirmedField)}
 	if m.MyPosition != nil && m.MyStatus != nil {

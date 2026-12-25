@@ -70,6 +70,7 @@ func (m *Match) State(now time.Time) MatchState {
 type MatchDetails struct {
 	Match
 	OrganizerName        string
+	OrganizerVisible     bool
 	ConfirmedGoalkeepers int
 	ConfirmedField       int
 	Waitlisted           int

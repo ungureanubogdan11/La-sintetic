@@ -3,6 +3,7 @@ package httpx
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
@@ -52,6 +53,18 @@ func BindQuery(c *gin.Context, dst any) error {
 		return apperror.InvalidFields(fields)
 	}
 	return apperror.Invalid("query parameters have the wrong type", nil)
+}
+
+func ReadBody(c *gin.Context, limit int64) ([]byte, error) {
+	data, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, limit))
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		return nil, apperror.Invalid(fmt.Sprintf("file must be at most %d MB", limit>>20), nil)
+	}
+	if err != nil {
+		return nil, apperror.Invalid("request body could not be read", nil)
+	}
+	return data, nil
 }
 
 func decodeJSON(c *gin.Context, dst any) error {

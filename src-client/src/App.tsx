@@ -156,7 +156,13 @@ export default function App() {
               </p>
             )}
             {session.kind === 'guest' && <AuthForm onSuccess={handleLogin} />}
-            {account && <AccountPanel account={account} onLogout={handleLogout} />}
+            {account && (
+              <AccountPanel
+                account={account}
+                onChanged={(account) => setSession({ kind: 'member', account })}
+                onLogout={handleLogout}
+              />
+            )}
           </section>
         )}
       </main>

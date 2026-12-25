@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import {
   getMatch,
   listParticipants,
+  PRIVATE_NAME,
   removePlayer,
   signUpErrorMessage,
   type Match,
   type Participant,
 } from '../lib/matches'
+import Avatar from './Avatar'
+import { nameClass } from './buttons'
 
 const GROUPS = [
   { title: 'Portari', status: 'confirmed', position: 'goalkeeper' },
@@ -18,10 +21,12 @@ const GROUPS = [
 export default function Participants({
   match,
   canRemove,
+  onProfile,
   onUpdated,
 }: {
   match: Match
   canRemove: boolean
+  onProfile: (userId: number) => void
   onUpdated: (match: Match) => void
 }) {
   const [participants, setParticipants] = useState<Participant[] | null>(null)
@@ -75,27 +80,35 @@ export default function Participants({
         return (
           <section key={group.title} className="min-w-0">
             <h4 className="text-slate-500">{group.title}</h4>
-            <ol className="mt-1 list-inside list-decimal space-y-0.5">
-              {members.map((p) => (
-                <li key={p.id} className="break-words">
-                  {p.user.name}
-                  {canRemove && removing !== p.id && (
+            <ol className="mt-2 space-y-1.5">
+              {members.map(({ id, user }, i) => (
+                <li key={id} className="flex flex-wrap items-center gap-2">
+                  <span className="w-5 text-right text-slate-500">{i + 1}.</span>
+                  <Avatar name={user?.name ?? '?'} url={user?.avatar_url ?? null} size="sm" />
+                  {user ? (
+                    <button type="button" className={`min-w-0 ${nameClass}`} onClick={() => onProfile(user.id)}>
+                      {user.name}
+                    </button>
+                  ) : (
+                    <span className="text-slate-500">{PRIVATE_NAME}</span>
+                  )}
+                  {canRemove && user && removing !== id && (
                     <button
                       type="button"
-                      aria-label={`Scoate jucătorul ${p.user.name}`}
-                      className="ml-2 text-red-700 underline"
-                      onClick={() => setRemoving(p.id)}
+                      aria-label={`Scoate jucătorul ${user.name}`}
+                      className="text-red-700 underline"
+                      onClick={() => setRemoving(id)}
                     >
                       Scoate
                     </button>
                   )}
-                  {canRemove && removing === p.id && (
-                    <span className="ml-2 whitespace-nowrap">
+                  {canRemove && user && removing === id && (
+                    <span className="whitespace-nowrap">
                       <button
                         type="button"
                         disabled={pending}
                         className="font-medium text-red-700 underline"
-                        onClick={() => remove(p.user.id)}
+                        onClick={() => remove(user.id)}
                       >
                         Confirmă
                       </button>

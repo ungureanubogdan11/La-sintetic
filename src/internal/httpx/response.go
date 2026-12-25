@@ -53,6 +53,7 @@ var statusByKind = map[apperror.Kind]int{
 	apperror.KindNotFound:     http.StatusNotFound,
 	apperror.KindConflict:     http.StatusConflict,
 	apperror.KindInternal:     http.StatusInternalServerError,
+	apperror.KindUnavailable:  http.StatusServiceUnavailable,
 }
 
 func Error(c *gin.Context, err error) {

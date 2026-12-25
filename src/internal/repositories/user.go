@@ -74,6 +74,20 @@ func (r *UserRepository) first(ctx context.Context, query string, args ...any) (
 	return &user, nil
 }
 
+func (r *UserRepository) FindProfile(ctx context.Context, id uint64, viewer Viewer) (*models.UserProfile, error) {
+	var profile models.UserProfile
+	err := r.db.WithContext(ctx).Table("users").Select("users.*, visibility.visible").
+		Joins(visibilityJoin, viewer.IsAdmin, viewer.ID, viewer.ID).
+		Where("users.id = ?", id).Take(&profile).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &profile, nil
+}
+
 func (r *UserRepository) List(ctx context.Context, f UserFilter, limit, offset int) ([]models.User, int64, error) {
 	q := r.db.WithContext(ctx).Model(&models.User{})
 	if f.Query != "" {
@@ -128,6 +142,32 @@ func (r *UserRepository) Update(ctx context.Context, id uint64, change func(user
 		return nil, err
 	}
 	return user, nil
+}
+
+func (r *UserRepository) UpdateOwn(ctx context.Context, id uint64, change func(user *models.User) error) (*models.User, error) {
+	var user models.User
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			Where("deactivated_at IS NULL").Take(&user, "id = ?", id).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrUserDeactivated
+		}
+		if err != nil {
+			return err
+		}
+		if err := change(&user); err != nil {
+			return err
+		}
+		err = tx.Save(&user).Error
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
+			return ErrDuplicate
+		}
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &user, nil
 }
 
 func (r *UserRepository) Deactivate(

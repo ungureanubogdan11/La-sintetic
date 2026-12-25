@@ -85,6 +85,10 @@ export function apiPatch<T>(path: string, body: unknown): Promise<ApiSuccess<T>>
   return send<T>('PATCH', path, body)
 }
 
-export function apiDelete(path: string): Promise<ApiSuccess<void>> {
-  return send<void>('DELETE', path)
+export function apiPutFile<T>(path: string, file: File): Promise<ApiSuccess<T>> {
+  return request<T>(path, { method: 'PUT', body: file })
+}
+
+export function apiDelete<T = void>(path: string): Promise<ApiSuccess<T>> {
+  return send<T>('DELETE', path)
 }

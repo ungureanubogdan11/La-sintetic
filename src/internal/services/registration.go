@@ -55,13 +55,13 @@ func (s *RegistrationService) Withdraw(ctx context.Context, matchID, playerID ui
 	return nil
 }
 
-func (s *RegistrationService) ListByMatch(ctx context.Context, matchID uint64) ([]models.RegistrationDetails, error) {
-	if _, err := s.matches.FindDetails(ctx, matchID, 0); err != nil {
+func (s *RegistrationService) ListByMatch(ctx context.Context, viewer *models.User, matchID uint64) ([]models.RegistrationDetails, error) {
+	if _, err := s.matches.FindDetails(ctx, matchID, asViewer(viewer)); err != nil {
 		return nil, matchError("load match", err)
 	}
-	return s.registrations.ListActive(ctx, matchID)
+	return s.registrations.ListActive(ctx, matchID, asViewer(viewer))
 }
 
 func (s *RegistrationService) ListMatches(ctx context.Context, player *models.User, limit, offset int) ([]models.MatchDetails, int64, error) {
-	return s.matches.ListByPlayer(ctx, player.ID, limit, offset)
+	return s.matches.ListByPlayer(ctx, asViewer(player), limit, offset)
 }

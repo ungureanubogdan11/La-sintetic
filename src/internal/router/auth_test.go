@@ -18,6 +18,7 @@ import (
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/models"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/router"
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/testdb"
+	"github.com/ungureanubogdan11/La-sintetic/src/internal/teststorage"
 )
 
 const testSecret = "test-secret-that-is-long-enough-for-hs256"
@@ -49,7 +50,7 @@ func newAPI(t *testing.T) (http.Handler, *gorm.DB) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testdb.New(t)
-	api, err := router.New(config.Config{JWTSecret: testSecret, JWTTTL: time.Hour}, db)
+	api, err := router.New(config.Config{JWTSecret: testSecret, JWTTTL: time.Hour, S3: teststorage.Config()}, db)
 	if err != nil {
 		t.Fatal(err)
 	}

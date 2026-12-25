@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { formatDay, formatLei, formatTime } from '../lib/format'
-import { cancelMatch, deleteMatch, matchErrorMessage, type Match, type Slots } from '../lib/matches'
+import { cancelMatch, deleteMatch, matchErrorMessage, PRIVATE_NAME, type Match, type Slots } from '../lib/matches'
 import type { Account } from '../lib/auth'
-import { actionClass, dangerClass } from './buttons'
+import { actionClass, dangerClass, nameClass } from './buttons'
 import { inputClass } from './Field'
 import Participants from './Participants'
+import ProfileDialog from './ProfileDialog'
 import SignUp from './SignUp'
 
 const STATES: Record<Match['state'], { label: string; className: string }> = {
@@ -42,12 +43,14 @@ export default function MatchCard({
 }) {
   const [confirming, setConfirming] = useState<'cancel' | 'delete' | null>(null)
   const [showParticipants, setShowParticipants] = useState(false)
+  const [profileId, setProfileId] = useState<number | null>(null)
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const isAdmin = account?.role === 'admin'
-  const canManage = isAdmin || account?.id === match.organizer.id
+  const organizer = match.organizer
+  const canManage = isAdmin || (account !== null && account.id === organizer?.id)
   const isUpcoming = match.state === 'upcoming'
   const canDelete = canManage && (isAdmin || match.confirmed + match.waitlisted === 0)
   const state = STATES[match.state]
@@ -77,7 +80,14 @@ export default function MatchCard({
         <div className="min-w-0">
           <h3 className="font-semibold break-words">{match.venue}</h3>
           <p className="text-sm break-words text-slate-500">
-            {match.city} · organizat de {match.organizer.name}
+            {match.city} · organizat de{' '}
+            {organizer ? (
+              <button type="button" className={nameClass} onClick={() => setProfileId(organizer.id)}>
+                {organizer.name}
+              </button>
+            ) : (
+              PRIVATE_NAME
+            )}
           </p>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${state.className}`}>
@@ -112,21 +122,24 @@ export default function MatchCard({
 
       {isUpcoming && <SignUp match={match} account={account} onLogin={onLogin} onUpdated={onUpdated} />}
 
-      {account && (
-        <div className="mt-3">
-          <button
-            type="button"
-            aria-expanded={showParticipants}
-            className="text-sm font-medium text-emerald-700 hover:underline"
-            onClick={() => setShowParticipants(!showParticipants)}
-          >
-            {showParticipants ? 'Ascunde participanții' : 'Vezi participanții'}
-          </button>
-          {showParticipants && (
-            <Participants match={match} canRemove={isAdmin && isUpcoming} onUpdated={onUpdated} />
-          )}
-        </div>
-      )}
+      <div className="mt-3">
+        <button
+          type="button"
+          aria-expanded={showParticipants}
+          className="text-sm font-medium text-emerald-700 hover:underline"
+          onClick={() => setShowParticipants(!showParticipants)}
+        >
+          {showParticipants ? 'Ascunde participanții' : 'Vezi participanții'}
+        </button>
+        {showParticipants && (
+          <Participants
+            match={match}
+            canRemove={isAdmin && isUpcoming}
+            onProfile={setProfileId}
+            onUpdated={onUpdated}
+          />
+        )}
+      </div>
 
       {confirming === null && ((canManage && isUpcoming) || canDelete) && (
         <div className="mt-4 flex flex-wrap gap-2">
@@ -177,6 +190,9 @@ export default function MatchCard({
         <p role="alert" className="mt-3 text-sm text-red-700">
           {error}
         </p>
+      )}
+      {profileId !== null && (
+        <ProfileDialog userId={profileId} onClose={() => setProfileId(null)} onLogin={onLogin} />
       )}
     </article>
   )

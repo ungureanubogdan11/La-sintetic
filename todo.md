@@ -1,5 +1,15 @@
 # 2026-12-25
 
+- corrected `README.md`: profiles, picture storage and demo data
+
+- added profiles API
+  - `PATCH /api/users/me`, `GET /api/users/:id`, `POST /api/auth/password` (logs out the other devices)
+  - private profiles: only admins and confirmed teammates see them, everyone else sees "Anonim" in matches
+  - `PUT` / `DELETE /api/users/me/avatar`, `GET /api/avatars/:file`: pictures are resized to 512x512 and kept in an S3 bucket
+  - guests can see the participants of a match
+- added `storage` service (SeaweedFS); needs the new `S3_*` lines from `.env.example` in `.env`
+- added profile popup, pictures and edit forms in `src-client/`
+
 - added admin API (admins only)
   - `GET /api/admin/users`, `PATCH /api/admin/users/:id`: search users, change name, email or role
   - `POST /api/admin/users/:id/deactivate` and `/reactivate`: accounts are never deleted (migration 000005)

@@ -6,9 +6,7 @@ export interface Account {
   name: string
   email: string
   role: 'member' | 'admin'
-  bio: string | null
   avatar_url: string | null
-  preferred_position: 'goalkeeper' | 'field' | null
   is_public: boolean
   created_at: string
 }
@@ -31,6 +29,10 @@ export function login(email: string, password: string): Promise<Account> {
 
 export function register(name: string, email: string, password: string): Promise<Account> {
   return startSession('/api/auth/register', { name, email, password })
+}
+
+export function changePassword(current: string, next: string): Promise<Account> {
+  return startSession('/api/auth/password', { current_password: current, new_password: next })
 }
 
 // The local token is dropped even when the server cannot be reached.

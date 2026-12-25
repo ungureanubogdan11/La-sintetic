@@ -1,5 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, ApiError, type ApiSuccess } from './api'
 
+export const PRIVATE_NAME = 'Anonim'
+
 export interface Slots {
   total: number
   free: number
@@ -15,12 +17,12 @@ export interface MyRegistration {
 
 export interface Participant extends MyRegistration {
   id: number
-  user: { id: number; name: string }
+  user: { id: number; name: string; avatar_url: string | null } | null
 }
 
 export interface Match {
   id: number
-  organizer: { id: number; name: string }
+  organizer: { id: number; name: string } | null
   venue: string
   city: string
   starts_at: string

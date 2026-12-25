@@ -23,5 +23,7 @@ type Registration struct {
 type RegistrationDetails struct {
 	Registration
 	UserName      string
+	UserAvatar    *string
+	UserVisible   bool
 	WaitlistPlace *int
 }

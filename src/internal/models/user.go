@@ -17,17 +17,20 @@ const (
 )
 
 type User struct {
-	ID                uint64 `gorm:"primaryKey"`
-	Name              string `gorm:"not null"`
-	Email             string `gorm:"not null"`
-	PasswordHash      string `gorm:"not null"`
-	Role              Role   `gorm:"type:user_role;not null;default:member"`
-	Bio               *string
-	AvatarURL         *string
-	PreferredPosition *Position `gorm:"type:player_position"`
-	IsPublic          bool      `gorm:"not null;default:true"`
-	TokenVersion      int       `gorm:"not null;default:1"`
-	DeactivatedAt     *time.Time
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID            uint64  `gorm:"primaryKey"`
+	Name          string  `gorm:"not null"`
+	Email         string  `gorm:"not null"`
+	PasswordHash  string  `gorm:"not null"`
+	Role          Role    `gorm:"type:user_role;not null;default:member"`
+	AvatarFile    *string `gorm:"column:avatar_url"`
+	IsPublic      bool    `gorm:"not null;default:true"`
+	TokenVersion  int     `gorm:"not null;default:1"`
+	DeactivatedAt *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type UserProfile struct {
+	User
+	Visible bool
 }

@@ -56,27 +56,21 @@ func (s *AuthService) Register(ctx context.Context, name, email, password string
 	if strings.ContainsFunc(name, unicode.IsControl) {
 		return nil, apperror.InvalidFields(map[string]string{"name": "must not contain control characters"})
 	}
-	if len(password) > maxPasswordBytes {
-		return nil, apperror.InvalidFields(map[string]string{
-			"password": fmt.Sprintf("must be at most %d bytes", maxPasswordBytes),
-		})
-	}
-
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	hash, err := hashPassword(password, "password")
 	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
+		return nil, err
 	}
 
 	user := &models.User{
 		Name:         name,
 		Email:        strings.ToLower(email),
-		PasswordHash: string(hash),
+		PasswordHash: hash,
 		Role:         models.RoleMember,
 		IsPublic:     true,
 	}
 	if err := s.users.Create(ctx, user); err != nil {
 		if errors.Is(err, repositories.ErrDuplicate) {
-			return nil, apperror.Conflict("email is already registered")
+			return nil, errEmailTaken
 		}
 		return nil, fmt.Errorf("create user: %w", err)
 	}
@@ -141,6 +135,49 @@ func (s *AuthService) Authenticate(ctx context.Context, token string) (*models.U
 func (s *AuthService) Logout(ctx context.Context, userID uint64) error {
 	if err := s.users.BumpTokenVersion(ctx, userID); err != nil {
 		return fmt.Errorf("revoke tokens: %w", err)
+	}
+	return nil
+}
+
+func (s *AuthService) ChangePassword(ctx context.Context, userID uint64, current, next string) (*Session, error) {
+	hash, err := hashPassword(next, "new_password")
+	if err != nil {
+		return nil, err
+	}
+	user, err := s.users.UpdateOwn(ctx, userID, func(user *models.User) error {
+		if err := checkCurrentPassword(user, current); err != nil {
+			return err
+		}
+		user.PasswordHash = hash
+		user.TokenVersion++
+		return nil
+	})
+	if err != nil {
+		return nil, ownAccountError("change password", err)
+	}
+	return s.newSession(user)
+}
+
+func hashPassword(password, field string) (string, error) {
+	if len(password) > maxPasswordBytes {
+		return "", apperror.InvalidFields(map[string]string{
+			field: fmt.Sprintf("must be at most %d bytes", maxPasswordBytes),
+		})
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
+	if err != nil {
+		return "", fmt.Errorf("hash password: %w", err)
+	}
+	return string(hash), nil
+}
+
+func checkCurrentPassword(user *models.User, password string) error {
+	err := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
+	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+		return apperror.InvalidFields(map[string]string{"current_password": "is incorrect"})
+	}
+	if err != nil {
+		return fmt.Errorf("check password: %w", err)
 	}
 	return nil
 }

@@ -73,7 +73,7 @@ func (s *MatchService) Create(ctx context.Context, organizer *models.User, in Ne
 }
 
 func (s *MatchService) Get(ctx context.Context, viewer *models.User, id uint64) (*models.MatchDetails, error) {
-	match, err := s.matches.FindDetails(ctx, id, viewerID(viewer))
+	match, err := s.matches.FindDetails(ctx, id, asViewer(viewer))
 	if err != nil {
 		return nil, matchError("load match", err)
 	}
@@ -92,11 +92,11 @@ func (s *MatchService) List(ctx context.Context, viewer *models.User, f reposito
 	if len(invalid) > 0 {
 		return nil, 0, apperror.InvalidFields(invalid)
 	}
-	return s.matches.List(ctx, viewerID(viewer), time.Now(), f, limit, offset)
+	return s.matches.List(ctx, asViewer(viewer), time.Now(), f, limit, offset)
 }
 
 func (s *MatchService) ListByOrganizer(ctx context.Context, organizer *models.User, limit, offset int) ([]models.MatchDetails, int64, error) {
-	return s.matches.ListByOrganizer(ctx, organizer.ID, limit, offset)
+	return s.matches.ListByOrganizer(ctx, asViewer(organizer), limit, offset)
 }
 
 func (s *MatchService) UpcomingCities(ctx context.Context) ([]string, error) {
@@ -228,11 +228,11 @@ func cleanText(text, field string, maxLength int, invalid map[string]string) str
 	return text
 }
 
-func viewerID(viewer *models.User) uint64 {
-	if viewer == nil {
-		return 0
+func asViewer(user *models.User) repositories.Viewer {
+	if user == nil {
+		return repositories.Viewer{}
 	}
-	return viewer.ID
+	return repositories.Viewer{ID: user.ID, IsAdmin: user.Role == models.RoleAdmin}
 }
 
 func setIfPresent[T any](dst *T, value *T) {

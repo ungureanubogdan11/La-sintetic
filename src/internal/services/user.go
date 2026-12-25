@@ -41,20 +41,8 @@ func (s *UserService) List(ctx context.Context, f repositories.UserFilter, limit
 }
 
 func (s *UserService) Update(ctx context.Context, admin *models.User, id uint64, changes AccountChanges) (*models.User, error) {
-	if changes.Name != nil {
-		invalid := map[string]string{}
-		name := cleanText(*changes.Name, "name", maxNameLength, invalid)
-		if name == "" {
-			invalid["name"] = "is required"
-		}
-		if len(invalid) > 0 {
-			return nil, apperror.InvalidFields(invalid)
-		}
-		changes.Name = &name
-	}
-	if changes.Email != nil {
-		email := strings.ToLower(*changes.Email)
-		changes.Email = &email
+	if err := cleanAccount(changes.Name, changes.Email); err != nil {
+		return nil, err
 	}
 
 	user, err := s.users.Update(ctx, id, func(user *models.User, otherAdmins int) error {
@@ -72,7 +60,7 @@ func (s *UserService) Update(ctx context.Context, admin *models.User, id uint64,
 		return nil
 	})
 	if errors.Is(err, repositories.ErrDuplicate) {
-		return nil, apperror.Conflict("email is already registered")
+		return nil, errEmailTaken
 	}
 	if err != nil {
 		return nil, userError("update user", err)
@@ -115,7 +103,27 @@ func (s *UserService) Reactivate(ctx context.Context, id uint64) (*models.User, 
 	return user, nil
 }
 
-var errLastAdmin = apperror.Conflict("at least one active admin must remain")
+var (
+	errLastAdmin  = apperror.Conflict("at least one active admin must remain")
+	errEmailTaken = apperror.Conflict("email is already registered")
+)
+
+func cleanAccount(name, email *string) error {
+	if name != nil {
+		invalid := map[string]string{}
+		*name = cleanText(*name, "name", maxNameLength, invalid)
+		if *name == "" {
+			invalid["name"] = "is required"
+		}
+		if len(invalid) > 0 {
+			return apperror.InvalidFields(invalid)
+		}
+	}
+	if email != nil {
+		*email = strings.ToLower(*email)
+	}
+	return nil
+}
 
 func userError(action string, err error) error {
 	if errors.Is(err, repositories.ErrNotFound) {

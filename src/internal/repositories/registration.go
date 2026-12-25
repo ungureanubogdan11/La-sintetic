@@ -24,9 +24,9 @@ const waitlistPlaceSQL = `CASE WHEN reg.status = 'waitlisted' THEN (
 	WHERE w.match_id = reg.match_id AND w.position = reg.position AND w.status = 'waitlisted' AND w.id <= reg.id
 ) END`
 
-func (r *RegistrationRepository) ListActive(ctx context.Context, matchID uint64) ([]models.RegistrationDetails, error) {
+func (r *RegistrationRepository) ListActive(ctx context.Context, matchID uint64, viewer Viewer) ([]models.RegistrationDetails, error) {
 	registrations := []models.RegistrationDetails{}
-	err := registrationDetails(r.db.WithContext(ctx)).
+	err := registrationDetails(r.db.WithContext(ctx), viewer).
 		Where("reg.match_id = ? AND reg.status <> 'withdrawn'", matchID).
 		Order("reg.status, reg.position, reg.id").
 		Find(&registrations).Error
@@ -64,7 +64,7 @@ func (r *RegistrationRepository) Join(
 			}
 			return err
 		}
-		return registrationDetails(tx).Where("reg.id = ?", registration.ID).Take(&joined).Error
+		return registrationDetails(tx, Viewer{ID: userID}).Where("reg.id = ?", registration.ID).Take(&joined).Error
 	})
 	if err != nil {
 		return nil, err
@@ -110,8 +110,10 @@ func withdraw(tx *gorm.DB, matchID, userID uint64) error {
 		Update("status", models.RegistrationConfirmed).Error
 }
 
-func registrationDetails(db *gorm.DB) *gorm.DB {
+func registrationDetails(db *gorm.DB, viewer Viewer) *gorm.DB {
 	return db.Table("registrations reg").
 		Joins("JOIN users ON users.id = reg.user_id").
-		Select("reg.*, users.name AS user_name, " + waitlistPlaceSQL + " AS waitlist_place")
+		Joins(visibilityJoin, viewer.IsAdmin, viewer.ID, viewer.ID).
+		Select("reg.*, users.name AS user_name, visibility.visible AS user_visible, " +
+			"CASE WHEN users.deactivated_at IS NULL THEN users.avatar_url END AS user_avatar, " + waitlistPlaceSQL + " AS waitlist_place")
 }

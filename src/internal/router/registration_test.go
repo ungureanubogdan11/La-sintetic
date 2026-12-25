@@ -256,7 +256,9 @@ func TestListParticipants(t *testing.T) {
 		t.Errorf("e-mail addresses are exposed: %s", raw)
 	}
 
-	send(t, api, "GET", signUpsPath(m.ID), "", "", 401)
+	if guest := send(t, api, "GET", signUpsPath(m.ID), "", "", 200); guest != raw {
+		t.Errorf("guests see %s, want %s", guest, raw)
+	}
 	send(t, api, "GET", signUpsPath(m.ID+100), "", ana, 404)
 }
 
