@@ -1,5 +1,9 @@
 # 2026-12-25
 
+- added demo data in `src/seeds/seed.sql`: an admin, 40 players, 22 matches with sign-ups and waitlists
+  - load it with `docker compose run --rm seed` (accounts and usage are in `README.md`)
+  - CI loads it twice and checks it with `src/seeds/tests/seed_test.sql`
+
 - added sign-ups: join as goalkeeper or field player, withdraw, waitlist per position
   - `POST` and `GET /api/matches/:id/registrations`, `DELETE /api/matches/:id/registrations/me`, `GET /api/users/me/registrations`
   - when a confirmed player withdraws, the first person waiting for that position gets the slot

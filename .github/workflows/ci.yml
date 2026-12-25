@@ -63,6 +63,15 @@ jobs:
           docker compose exec -T postgres
           sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
           < src/migrations/tests/schema_test.sql
+      - name: Load the demo data twice
+        run: |
+          docker compose run --rm seed
+          docker compose run --rm seed
+      - name: Demo data tests
+        run: >
+          docker compose exec -T postgres
+          sh -c 'psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+          < src/seeds/tests/seed_test.sql
 
   frontend:
     runs-on: ubuntu-latest

@@ -43,6 +43,19 @@ cp .env.example .env
 docker compose up --build --watch   # --watch: rebuild API la modificări în src/, sync + HMR pentru src-client/
 ```
 
+### Date demonstrative
+
+Scriptul `src/seeds/seed.sql` adaugă un administrator, 40 de jucători și 22 de meciuri (viitoare, trecute și anulate) în Iași, București și Cluj-Napoca, cu înscrieri confirmate și în așteptare.
+
+```bash
+docker compose run --rm seed
+```
+
+- Administrator: `admin@demo.test`. Jucător: de exemplu `mihai.ionescu@demo.test`. Parola tuturor conturilor demonstrative: `parola123`.
+- Conturile și meciurile existente rămân neschimbate, iar o a doua rulare nu mai adaugă nimic.
+- Datele meciurilor se calculează față de ziua încărcării. Pentru un set nou: `docker compose down -v` (**șterge toată baza de date**), apoi `docker compose up -d --build` și din nou comanda de mai sus.
+- Doar pentru dezvoltare și demonstrații: parola este publică, deci scriptul nu se rulează pe o bază de date accesibilă public.
+
 ### Structura backend (`src/`)
 
 ```
@@ -58,5 +71,6 @@ src/
 │  ├─ middleware/      recovery, autentificare JWT, RBAC
 │  ├─ apperror/        erori de domeniu (independente de HTTP)
 │  └─ httpx/           răspunsuri JSON standardizate
-└─ migrations/         scripturi golang-migrate
+├─ migrations/         scripturi golang-migrate
+└─ seeds/              date demonstrative
 ```

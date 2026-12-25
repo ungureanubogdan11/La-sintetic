@@ -47,6 +47,23 @@ services:
         condition: service_healthy
     restart: "no"
 
+  # Demo data, only on request: `docker compose run --rm seed`.
+  seed:
+    image: postgres:18-alpine
+    profiles: ["seed"]
+    volumes:
+      - ./src/seeds:/seeds:ro
+    environment:
+      PGHOST: postgres
+      PGUSER: ${PG_USER}
+      PGPASSWORD: ${PG_PASSWORD}
+      PGDATABASE: ${PG_DB}
+    command: ["psql", "-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-f", "/seeds/seed.sql"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: "no"
+
   api:
     build:
       context: ./src
@@ -71,6 +88,7 @@ services:
           path: ./src
           ignore:
             - migrations/
+            - seeds/
     depends_on:
       postgres:
         condition: service_healthy
