@@ -1,5 +1,12 @@
 import { useEffect, useState } from 'react'
-import { listParticipants, signUpErrorMessage, type Match, type Participant } from '../lib/matches'
+import {
+  getMatch,
+  listParticipants,
+  removePlayer,
+  signUpErrorMessage,
+  type Match,
+  type Participant,
+} from '../lib/matches'
 
 const GROUPS = [
   { title: 'Portari', status: 'confirmed', position: 'goalkeeper' },
@@ -8,9 +15,19 @@ const GROUPS = [
   { title: 'În așteptare, câmp', status: 'waitlisted', position: 'field' },
 ] as const
 
-export default function Participants({ match }: { match: Match }) {
+export default function Participants({
+  match,
+  canRemove,
+  onUpdated,
+}: {
+  match: Match
+  canRemove: boolean
+  onUpdated: (match: Match) => void
+}) {
   const [participants, setParticipants] = useState<Participant[] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<number | null>(null)
+  const [pending, setPending] = useState(false)
 
   useEffect(() => {
     let ignore = false
@@ -27,6 +44,18 @@ export default function Participants({ match }: { match: Match }) {
       ignore = true
     }
   }, [match])
+
+  async function remove(userId: number) {
+    setPending(true)
+    try {
+      await removePlayer(match.id, userId)
+      onUpdated(await getMatch(match.id))
+    } catch (err) {
+      setError(signUpErrorMessage(err))
+    }
+    setRemoving(null)
+    setPending(false)
+  }
 
   if (error) {
     return (
@@ -50,6 +79,36 @@ export default function Participants({ match }: { match: Match }) {
               {members.map((p) => (
                 <li key={p.id} className="break-words">
                   {p.user.name}
+                  {canRemove && removing !== p.id && (
+                    <button
+                      type="button"
+                      aria-label={`Scoate jucătorul ${p.user.name}`}
+                      className="ml-2 text-red-700 underline"
+                      onClick={() => setRemoving(p.id)}
+                    >
+                      Scoate
+                    </button>
+                  )}
+                  {canRemove && removing === p.id && (
+                    <span className="ml-2 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={pending}
+                        className="font-medium text-red-700 underline"
+                        onClick={() => remove(p.user.id)}
+                      >
+                        Confirmă
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pending}
+                        className="ml-2 underline"
+                        onClick={() => setRemoving(null)}
+                      >
+                        Renunță
+                      </button>
+                    </span>
+                  )}
                 </li>
               ))}
             </ol>

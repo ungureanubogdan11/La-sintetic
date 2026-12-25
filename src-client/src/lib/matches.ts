@@ -65,6 +65,13 @@ export function listMatches(filters: MatchFilters, page: number): Promise<ApiSuc
   return apiGet<Match[]>(`/api/matches?${params}`)
 }
 
+export function listAllMatches(filters: { q: string; state: string }, page: number): Promise<ApiSuccess<Match[]>> {
+  const params = new URLSearchParams({ page: String(page), page_size: String(PAGE_SIZE), order: 'desc' })
+  if (filters.q) params.set('q', filters.q)
+  if (filters.state) params.set('state', filters.state)
+  return apiGet<Match[]>(`/api/admin/matches?${params}`)
+}
+
 export function listMyMatches(page: number): Promise<ApiSuccess<Match[]>> {
   return apiGet<Match[]>(`/api/users/me/matches?page=${page}&page_size=${PAGE_SIZE}`)
 }
@@ -87,6 +94,10 @@ export function joinMatch(id: number, position: Position) {
 
 export function withdrawFromMatch(id: number) {
   return apiDelete(`/api/matches/${id}/registrations/me`)
+}
+
+export function removePlayer(matchId: number, userId: number) {
+  return apiDelete(`/api/matches/${matchId}/registrations/${userId}`)
 }
 
 export async function listCities(): Promise<string[]> {

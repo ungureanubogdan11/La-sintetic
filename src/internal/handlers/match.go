@@ -40,6 +40,7 @@ func (h *MatchHandler) Register(r gin.IRouter) {
 	member.POST("/matches/:id/cancel", h.cancel)
 	member.DELETE("/matches/:id", h.delete)
 	member.GET("/users/me/matches", h.listMine)
+	member.GET("/admin/matches", middleware.RequireRole(models.RoleAdmin), h.listAll)
 }
 
 type pageQuery struct {
@@ -58,6 +59,11 @@ type matchListQuery struct {
 	Available bool   `form:"available"`
 	Sort      string `form:"sort" binding:"omitempty,oneof=starts_at cost"`
 	Order     string `form:"order" binding:"omitempty,oneof=asc desc"`
+}
+
+type adminMatchListQuery struct {
+	matchListQuery
+	State string `form:"state" binding:"omitempty,oneof=upcoming in_progress completed cancelled"`
 }
 
 type createMatchRequest struct {
@@ -87,6 +93,34 @@ func (h *MatchHandler) list(c *gin.Context) {
 		httpx.Error(c, err)
 		return
 	}
+	filter, err := h.matchFilter(query)
+	if err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	matches, total, err := h.matches.ListUpcoming(
+		c.Request.Context(), middleware.CurrentUser(c), filter, query.PageSize, query.offset())
+	respondMatchPage(c, query.pageQuery, matches, total, err)
+}
+
+func (h *MatchHandler) listAll(c *gin.Context) {
+	var query adminMatchListQuery
+	if err := httpx.BindQuery(c, &query); err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	filter, err := h.matchFilter(query.matchListQuery)
+	if err != nil {
+		httpx.Error(c, err)
+		return
+	}
+	filter.State = models.MatchState(query.State)
+	matches, total, err := h.matches.List(
+		c.Request.Context(), middleware.CurrentUser(c), filter, query.PageSize, query.offset())
+	respondMatchPage(c, query.pageQuery, matches, total, err)
+}
+
+func (h *MatchHandler) matchFilter(query matchListQuery) (repositories.MatchFilter, error) {
 	filter := repositories.MatchFilter{
 		Venue:     query.Q,
 		City:      query.City,
@@ -98,15 +132,11 @@ func (h *MatchHandler) list(c *gin.Context) {
 	if query.Date != "" {
 		day, err := time.ParseInLocation(time.DateOnly, query.Date, h.location)
 		if err != nil {
-			httpx.Error(c, apperror.InvalidFields(map[string]string{"date": "is invalid"}))
-			return
+			return filter, apperror.InvalidFields(map[string]string{"date": "is invalid"})
 		}
 		filter.From, filter.To = day, day.AddDate(0, 0, 1)
 	}
-
-	matches, total, err := h.matches.ListUpcoming(
-		c.Request.Context(), middleware.CurrentUser(c), filter, query.PageSize, query.offset())
-	respondMatchPage(c, query.pageQuery, matches, total, err)
+	return filter, nil
 }
 
 func (h *MatchHandler) listMine(c *gin.Context) {
@@ -203,9 +233,13 @@ func (h *MatchHandler) delete(c *gin.Context) {
 }
 
 func matchID(c *gin.Context) (uint64, bool) {
-	id, err := strconv.ParseUint(c.Param("id"), 10, 63)
+	return pathID(c, "id", "match not found")
+}
+
+func pathID(c *gin.Context, param, notFound string) (uint64, bool) {
+	id, err := strconv.ParseUint(c.Param(param), 10, 63)
 	if err != nil {
-		httpx.Error(c, apperror.NotFound("match not found"))
+		httpx.Error(c, apperror.NotFound(notFound))
 		return 0, false
 	}
 	return id, true

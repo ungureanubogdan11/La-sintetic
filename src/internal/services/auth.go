@@ -20,6 +20,8 @@ import (
 // bcrypt cannot hash passwords longer than this.
 const maxPasswordBytes = 72
 
+var errAccountDeactivated = apperror.Forbidden("account is deactivated")
+
 type AuthService struct {
 	users     *repositories.UserRepository
 	secret    []byte
@@ -100,6 +102,9 @@ func (s *AuthService) Login(ctx context.Context, email, password string) (*Sessi
 	if err != nil {
 		return nil, fmt.Errorf("check password: %w", err)
 	}
+	if user.DeactivatedAt != nil {
+		return nil, errAccountDeactivated
+	}
 	return s.newSession(user)
 }
 
@@ -127,7 +132,7 @@ func (s *AuthService) Authenticate(ctx context.Context, token string) (*models.U
 	if err != nil {
 		return nil, fmt.Errorf("load user: %w", err)
 	}
-	if claims.Version != user.TokenVersion {
+	if claims.Version != user.TokenVersion || user.DeactivatedAt != nil {
 		return nil, invalid
 	}
 	return user, nil

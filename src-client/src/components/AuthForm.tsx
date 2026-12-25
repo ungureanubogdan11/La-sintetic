@@ -20,6 +20,8 @@ function errorMessage(err: unknown): string {
     }
     case 401:
       return 'E-mail sau parolă greșită.'
+    case 403:
+      return 'Contul este dezactivat. Contactează un administrator.'
     case 409:
       return 'Există deja un cont cu acest e-mail.'
     default:

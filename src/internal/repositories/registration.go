@@ -39,6 +39,9 @@ func (r *RegistrationRepository) Join(
 ) (*models.RegistrationDetails, error) {
 	var joined models.RegistrationDetails
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockActiveUser(tx, userID); err != nil {
+			return err
+		}
 		match, err := lockMatch(tx, matchID)
 		if err != nil {
 			return err
@@ -78,30 +81,33 @@ func (r *RegistrationRepository) Withdraw(ctx context.Context, matchID, userID u
 		if err := check(match); err != nil {
 			return err
 		}
-
-		var registration models.Registration
-		err = tx.Where("match_id = ? AND user_id = ? AND status <> ?", matchID, userID, models.RegistrationWithdrawn).
-			Take(&registration).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrNotSignedUp
-		}
-		if err != nil {
-			return err
-		}
-
-		freedSlot := registration.Status == models.RegistrationConfirmed
-		if err := tx.Model(&registration).Update("status", models.RegistrationWithdrawn).Error; err != nil {
-			return err
-		}
-		if !freedSlot {
-			return nil
-		}
-		next := tx.Model(&models.Registration{}).Select("id").
-			Where("match_id = ? AND position = ? AND status = ?", matchID, registration.Position, models.RegistrationWaitlisted).
-			Order("id").Limit(1)
-		return tx.Model(&models.Registration{}).Where("id = (?)", next).
-			Update("status", models.RegistrationConfirmed).Error
+		return withdraw(tx, matchID, userID)
 	})
+}
+
+func withdraw(tx *gorm.DB, matchID, userID uint64) error {
+	var registration models.Registration
+	err := tx.Where("match_id = ? AND user_id = ? AND status <> ?", matchID, userID, models.RegistrationWithdrawn).
+		Take(&registration).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return ErrNotSignedUp
+	}
+	if err != nil {
+		return err
+	}
+
+	freedSlot := registration.Status == models.RegistrationConfirmed
+	if err := tx.Model(&registration).Update("status", models.RegistrationWithdrawn).Error; err != nil {
+		return err
+	}
+	if !freedSlot {
+		return nil
+	}
+	next := tx.Model(&models.Registration{}).Select("id").
+		Where("match_id = ? AND position = ? AND status = ?", matchID, registration.Position, models.RegistrationWaitlisted).
+		Order("id").Limit(1)
+	return tx.Model(&models.Registration{}).Where("id = (?)", next).
+		Update("status", models.RegistrationConfirmed).Error
 }
 
 func registrationDetails(db *gorm.DB) *gorm.DB {

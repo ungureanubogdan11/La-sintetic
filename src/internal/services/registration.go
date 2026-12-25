@@ -30,6 +30,9 @@ func (s *RegistrationService) Join(ctx context.Context, player *models.User, mat
 			}
 			return models.RegistrationConfirmed, nil
 		})
+	if errors.Is(err, repositories.ErrUserDeactivated) {
+		return nil, errAccountDeactivated
+	}
 	if errors.Is(err, repositories.ErrDuplicate) {
 		return nil, apperror.Conflict("already signed up for this match")
 	}
@@ -39,8 +42,8 @@ func (s *RegistrationService) Join(ctx context.Context, player *models.User, mat
 	return registration, nil
 }
 
-func (s *RegistrationService) Withdraw(ctx context.Context, player *models.User, matchID uint64) error {
-	err := s.registrations.Withdraw(ctx, matchID, player.ID, func(match *models.Match) error {
+func (s *RegistrationService) Withdraw(ctx context.Context, matchID, playerID uint64) error {
+	err := s.registrations.Withdraw(ctx, matchID, playerID, func(match *models.Match) error {
 		return checkUpcoming(match, time.Now())
 	})
 	if errors.Is(err, repositories.ErrNotSignedUp) {

@@ -3,9 +3,7 @@ import type { ApiSuccess } from '../lib/api'
 import type { Account } from '../lib/auth'
 import { matchErrorMessage, type Match } from '../lib/matches'
 import MatchCard from './MatchCard'
-
-const pageButtonClass =
-  'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium hover:bg-slate-50 disabled:opacity-50'
+import Pager from './Pager'
 
 export default function MatchResults({
   load,
@@ -58,7 +56,6 @@ export default function MatchResults({
   if (!result) return <p className="text-sm text-slate-500">Se încarcă…</p>
   if (result.data.length === 0) return <p className="text-sm text-slate-500">{emptyText}</p>
 
-  const totalPages = result.meta?.total_pages ?? 1
   return (
     <div className="space-y-4">
       {result.data.map((match) => (
@@ -77,29 +74,7 @@ export default function MatchResults({
           onLogin={onLogin}
         />
       ))}
-      {totalPages > 1 && (
-        <nav className="flex items-center justify-between" aria-label="Pagini">
-          <button
-            type="button"
-            className={pageButtonClass}
-            disabled={page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            Înapoi
-          </button>
-          <span className="text-sm text-slate-500">
-            Pagina {page} din {totalPages}
-          </span>
-          <button
-            type="button"
-            className={pageButtonClass}
-            disabled={page >= totalPages}
-            onClick={() => setPage(page + 1)}
-          >
-            Înainte
-          </button>
-        </nav>
-      )}
+      <Pager page={page} meta={result.meta} onPage={setPage} />
     </div>
   )
 }

@@ -62,7 +62,11 @@ func (s *MatchService) Create(ctx context.Context, organizer *models.User, in Ne
 	if err := normalizeMatch(match, time.Now()); err != nil {
 		return nil, err
 	}
-	if err := s.matches.Create(ctx, match); err != nil {
+	err := s.matches.Create(ctx, match)
+	if errors.Is(err, repositories.ErrUserDeactivated) {
+		return nil, errAccountDeactivated
+	}
+	if err != nil {
 		return nil, fmt.Errorf("create match: %w", err)
 	}
 	return s.Get(ctx, organizer, match.ID)
@@ -77,13 +81,18 @@ func (s *MatchService) Get(ctx context.Context, viewer *models.User, id uint64) 
 }
 
 func (s *MatchService) ListUpcoming(ctx context.Context, viewer *models.User, f repositories.MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
+	f.State = models.StateUpcoming
+	return s.List(ctx, viewer, f, limit, offset)
+}
+
+func (s *MatchService) List(ctx context.Context, viewer *models.User, f repositories.MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
 	invalid := map[string]string{}
 	f.Venue = cleanText(f.Venue, "q", maxVenueLength, invalid)
 	f.City = cleanText(f.City, "city", maxCityLength, invalid)
 	if len(invalid) > 0 {
 		return nil, 0, apperror.InvalidFields(invalid)
 	}
-	return s.matches.ListUpcoming(ctx, viewerID(viewer), time.Now(), f, limit, offset)
+	return s.matches.List(ctx, viewerID(viewer), time.Now(), f, limit, offset)
 }
 
 func (s *MatchService) ListByOrganizer(ctx context.Context, organizer *models.User, limit, offset int) ([]models.MatchDetails, int64, error) {

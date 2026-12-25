@@ -25,6 +25,7 @@ type MatchFilter struct {
 	Venue     string
 	City      string
 	From, To  time.Time
+	State     models.MatchState
 	Position  models.Position
 	Available bool
 	Sort      MatchSort
@@ -40,7 +41,12 @@ func NewMatchRepository(db *gorm.DB) *MatchRepository {
 }
 
 func (r *MatchRepository) Create(ctx context.Context, match *models.Match) error {
-	return r.db.WithContext(ctx).Create(match).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := lockActiveUser(tx, match.OrganizerID); err != nil {
+			return err
+		}
+		return tx.Create(match).Error
+	})
 }
 
 func (r *MatchRepository) FindDetails(ctx context.Context, id, viewerID uint64) (*models.MatchDetails, error) {
@@ -55,8 +61,18 @@ func (r *MatchRepository) FindDetails(ctx context.Context, id, viewerID uint64) 
 	return &match, nil
 }
 
-func (r *MatchRepository) ListUpcoming(ctx context.Context, viewerID uint64, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx, viewerID).Where("matches.status = 'scheduled' AND matches.starts_at > ?", now)
+func (r *MatchRepository) List(ctx context.Context, viewerID uint64, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, viewerID)
+	switch f.State {
+	case models.StateUpcoming:
+		q = q.Where("matches.status = 'scheduled' AND matches.starts_at > ?", now)
+	case models.StateInProgress:
+		q = q.Where("matches.status = 'scheduled' AND matches.starts_at <= ? AND matches.ends_at > ?", now, now)
+	case models.StateCompleted:
+		q = q.Where("matches.status = 'scheduled' AND matches.ends_at <= ?", now)
+	case models.StateCancelled:
+		q = q.Where("matches.status = 'cancelled'")
+	}
 	if f.Venue != "" {
 		q = q.Where("matches.venue ILIKE ?", "%"+likeEscaper.Replace(f.Venue)+"%")
 	}

@@ -44,6 +44,7 @@ func New(cfg config.Config, db *gorm.DB) (*gin.Engine, error) {
 	handlers.NewAuthHandler(auth).Register(api)
 	matches.Register(api)
 	handlers.NewRegistrationHandler(registrations, auth).Register(api)
+	handlers.NewAdminUserHandler(services.NewUserService(users), auth).Register(api)
 
 	return r, nil
 }

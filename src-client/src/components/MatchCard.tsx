@@ -122,7 +122,9 @@ export default function MatchCard({
           >
             {showParticipants ? 'Ascunde participanții' : 'Vezi participanții'}
           </button>
-          {showParticipants && <Participants match={match} />}
+          {showParticipants && (
+            <Participants match={match} canRemove={isAdmin && isUpcoming} onUpdated={onUpdated} />
+          )}
         </div>
       )}
 

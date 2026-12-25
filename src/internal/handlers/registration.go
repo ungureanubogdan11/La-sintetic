@@ -25,6 +25,7 @@ func (h *RegistrationHandler) Register(r gin.IRouter) {
 	member.POST("/matches/:id/registrations", h.join)
 	member.GET("/matches/:id/registrations", h.list)
 	member.DELETE("/matches/:id/registrations/me", h.withdraw)
+	member.DELETE("/matches/:id/registrations/:userId", middleware.RequireRole(models.RoleAdmin), h.remove)
 	member.GET("/users/me/registrations", h.listMine)
 }
 
@@ -80,7 +81,23 @@ func (h *RegistrationHandler) withdraw(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if err := h.registrations.Withdraw(c.Request.Context(), middleware.CurrentUser(c), id); err != nil {
+	h.withdrawPlayer(c, id, middleware.CurrentUser(c).ID)
+}
+
+func (h *RegistrationHandler) remove(c *gin.Context) {
+	id, ok := matchID(c)
+	if !ok {
+		return
+	}
+	playerID, ok := pathID(c, "userId", "user not found")
+	if !ok {
+		return
+	}
+	h.withdrawPlayer(c, id, playerID)
+}
+
+func (h *RegistrationHandler) withdrawPlayer(c *gin.Context, matchID, playerID uint64) {
+	if err := h.registrations.Withdraw(c.Request.Context(), matchID, playerID); err != nil {
 		httpx.Error(c, err)
 		return
 	}

@@ -1,5 +1,12 @@
 # 2026-12-25
 
+- added admin API (admins only)
+  - `GET /api/admin/users`, `PATCH /api/admin/users/:id`: search users, change name, email or role
+  - `POST /api/admin/users/:id/deactivate` and `/reactivate`: accounts are never deleted (migration 000005)
+  - `GET /api/admin/matches`: all matches, filter by state
+  - `DELETE /api/matches/:id/registrations/:userId`: remove a player, the next one waiting gets the slot
+- added "Administrare" page in `src-client/`
+
 - added demo data in `src/seeds/seed.sql`: an admin, 40 players, 22 matches with sign-ups and waitlists
   - load it with `docker compose run --rm seed` (accounts and usage are in `README.md`)
   - CI loads it twice and checks it with `src/seeds/tests/seed_test.sql`

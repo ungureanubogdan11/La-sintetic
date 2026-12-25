@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import AccountPanel from './components/AccountPanel'
+import AdminPanel, { type AdminTab } from './components/AdminPanel'
 import AuthForm from './components/AuthForm'
 import MatchBrowser from './components/MatchBrowser'
 import MatchForm from './components/MatchForm'
@@ -15,7 +16,7 @@ type Session =
   | { kind: 'member'; account: Account }
   | { kind: 'error' }
 
-type View = 'browse' | 'mine' | 'signups' | 'account' | 'form'
+type View = 'browse' | 'mine' | 'signups' | 'admin' | 'account' | 'form'
 
 export default function App() {
   const [session, setSession] = useState<Session>(() => ({
@@ -23,6 +24,8 @@ export default function App() {
   }))
   const [view, setView] = useState<View>('browse')
   const [editing, setEditing] = useState<Match | undefined>()
+  const [formOrigin, setFormOrigin] = useState<View>('mine')
+  const [adminTab, setAdminTab] = useState<AdminTab>('users')
   const account = session.kind === 'member' ? session.account : null
 
   // Restore the session after a page reload. Only a 401 means the token is no longer good.
@@ -53,6 +56,7 @@ export default function App() {
 
   function openForm(match?: Match) {
     setEditing(match)
+    setFormOrigin(match ? view : 'mine')
     setView('form')
   }
 
@@ -88,6 +92,7 @@ export default function App() {
           {account && navButton('signups', 'Înscrierile mele')}
           {account && navButton('mine', 'Meciurile mele')}
           {account && navButton('form', 'Meci nou')}
+          {account?.role === 'admin' && navButton('admin', 'Administrare')}
           {session.kind !== 'loading' && navButton('account', account ? 'Contul meu' : 'Intră în cont')}
         </nav>
       </header>
@@ -123,12 +128,23 @@ export default function App() {
           </>
         )}
 
+        {view === 'admin' && account?.role === 'admin' && (
+          <AdminPanel
+            tab={adminTab}
+            onTab={setAdminTab}
+            account={account}
+            onAccountChanged={(account) => setSession({ kind: 'member', account })}
+            onEdit={openForm}
+            onLogin={openLogin}
+          />
+        )}
+
         {view === 'form' && account && (
           <MatchForm
             key={editing?.id ?? 'new'}
             match={editing}
-            onDone={() => setView('mine')}
-            onCancel={() => setView('mine')}
+            onDone={() => setView(formOrigin)}
+            onCancel={() => setView(formOrigin)}
           />
         )}
 

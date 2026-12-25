@@ -27,6 +27,7 @@ type User struct {
 	PreferredPosition *Position `gorm:"type:player_position"`
 	IsPublic          bool      `gorm:"not null;default:true"`
 	TokenVersion      int       `gorm:"not null;default:1"`
+	DeactivatedAt     *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 }
