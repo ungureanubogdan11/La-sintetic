@@ -18,11 +18,10 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (*models.User, error)
 }
 
-// AuthRequired rejects requests without a valid "Authorization: Bearer <token>" header.
 func AuthRequired(auth Authenticator) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		scheme, token, _ := strings.Cut(c.GetHeader("Authorization"), " ")
-		if !strings.EqualFold(scheme, "Bearer") || token == "" {
+		token := bearerToken(c)
+		if token == "" {
 			httpx.Error(c, apperror.Unauthorized("authentication required"))
 			return
 		}
@@ -36,7 +35,30 @@ func AuthRequired(auth Authenticator) gin.HandlerFunc {
 	}
 }
 
-// RequireRole must run after AuthRequired.
+func AuthOptional(auth Authenticator) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if token := bearerToken(c); token != "" {
+			user, err := auth.Authenticate(c.Request.Context(), token)
+			switch {
+			case err == nil:
+				c.Set(userKey, user)
+			case apperror.As(err).Kind != apperror.KindUnauthorized:
+				httpx.Error(c, err)
+				return
+			}
+		}
+		c.Next()
+	}
+}
+
+func bearerToken(c *gin.Context) string {
+	scheme, token, _ := strings.Cut(c.GetHeader("Authorization"), " ")
+	if !strings.EqualFold(scheme, "Bearer") {
+		return ""
+	}
+	return token
+}
+
 func RequireRole(roles ...models.Role) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		user := CurrentUser(c)
@@ -52,7 +74,6 @@ func RequireRole(roles ...models.Role) gin.HandlerFunc {
 	}
 }
 
-// CurrentUser returns the authenticated user, or nil when AuthRequired did not run.
 func CurrentUser(c *gin.Context) *models.User {
 	user, _ := c.Value(userKey).(*models.User)
 	return user

@@ -30,8 +30,8 @@ func NewMatchHandler(matches *services.MatchService, auth middleware.Authenticat
 }
 
 func (h *MatchHandler) Register(r gin.IRouter) {
-	r.GET("/matches", h.list)
-	r.GET("/matches/:id", h.get)
+	r.GET("/matches", middleware.AuthOptional(h.auth), h.list)
+	r.GET("/matches/:id", middleware.AuthOptional(h.auth), h.get)
 	r.GET("/cities", h.cities)
 
 	member := r.Group("", middleware.AuthRequired(h.auth))
@@ -104,7 +104,8 @@ func (h *MatchHandler) list(c *gin.Context) {
 		filter.From, filter.To = day, day.AddDate(0, 0, 1)
 	}
 
-	matches, total, err := h.matches.ListUpcoming(c.Request.Context(), filter, query.PageSize, query.offset())
+	matches, total, err := h.matches.ListUpcoming(
+		c.Request.Context(), middleware.CurrentUser(c), filter, query.PageSize, query.offset())
 	respondMatchPage(c, query.pageQuery, matches, total, err)
 }
 
@@ -133,7 +134,7 @@ func (h *MatchHandler) get(c *gin.Context) {
 	if !ok {
 		return
 	}
-	match, err := h.matches.Get(c.Request.Context(), id)
+	match, err := h.matches.Get(c.Request.Context(), middleware.CurrentUser(c), id)
 	respondMatch(c, match, err)
 }
 

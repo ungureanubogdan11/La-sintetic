@@ -2,6 +2,7 @@ package middleware_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -13,13 +14,15 @@ import (
 	"github.com/ungureanubogdan11/La-sintetic/src/internal/models"
 )
 
-// fakeAuth accepts the role name itself as the token.
 type fakeAuth struct{}
 
 func (fakeAuth) Authenticate(_ context.Context, token string) (*models.User, error) {
 	switch role := models.Role(token); role {
 	case models.RoleMember, models.RoleAdmin:
 		return &models.User{Role: role}, nil
+	}
+	if token == "broken-database" {
+		return nil, errors.New("database is down")
 	}
 	return nil, apperror.Unauthorized("invalid token")
 }
@@ -51,6 +54,40 @@ func TestRequireRole(t *testing.T) {
 			r.ServeHTTP(rec, req)
 			if rec.Code != tt.want {
 				t.Errorf("status = %d, want %d", rec.Code, tt.want)
+			}
+		})
+	}
+}
+
+func TestAuthOptional(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.GET("/", middleware.AuthOptional(fakeAuth{}), func(c *gin.Context) {
+		if user := middleware.CurrentUser(c); user != nil {
+			c.String(http.StatusOK, string(user.Role))
+			return
+		}
+		c.String(http.StatusOK, "guest")
+	})
+
+	tests := []struct {
+		header, wantBody string
+		want             int
+	}{
+		{"Bearer member", "member", 200},
+		{"", "guest", 200},
+		{"Bearer nope", "guest", 200},
+		{"Basic member", "guest", 200},
+		{"Bearer broken-database", "", 500},
+	}
+	for _, tt := range tests {
+		t.Run(tt.header, func(t *testing.T) {
+			req := httptest.NewRequest("GET", "/", nil)
+			req.Header.Set("Authorization", tt.header)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			if rec.Code != tt.want || (tt.want == 200 && rec.Body.String() != tt.wantBody) {
+				t.Errorf("got %d %q, want %d %q", rec.Code, rec.Body, tt.want, tt.wantBody)
 			}
 		})
 	}

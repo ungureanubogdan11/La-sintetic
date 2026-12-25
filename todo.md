@@ -1,5 +1,11 @@
 # 2026-12-25
 
+- added sign-ups: join as goalkeeper or field player, withdraw, waitlist per position
+  - `POST` and `GET /api/matches/:id/registrations`, `DELETE /api/matches/:id/registrations/me`, `GET /api/users/me/registrations`
+  - when a confirmed player withdraws, the first person waiting for that position gets the slot
+  - matches include `my_registration` for the logged-in user
+- added join / withdraw buttons, participants list and "Înscrierile mele" page in `src-client/`
+
 - added SQL injection test for the match list (`TestListMatchesSQLInjection`)
 
 # 2026-12-24

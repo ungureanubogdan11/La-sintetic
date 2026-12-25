@@ -43,9 +43,9 @@ func (r *MatchRepository) Create(ctx context.Context, match *models.Match) error
 	return r.db.WithContext(ctx).Create(match).Error
 }
 
-func (r *MatchRepository) FindDetails(ctx context.Context, id uint64) (*models.MatchDetails, error) {
+func (r *MatchRepository) FindDetails(ctx context.Context, id, viewerID uint64) (*models.MatchDetails, error) {
 	var match models.MatchDetails
-	err := r.details(ctx).Where("matches.id = ?", id).Select(detailColumns).Take(&match).Error
+	err := r.details(ctx, viewerID).Where("matches.id = ?", id).Select(detailColumns).Take(&match).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrNotFound
 	}
@@ -55,8 +55,8 @@ func (r *MatchRepository) FindDetails(ctx context.Context, id uint64) (*models.M
 	return &match, nil
 }
 
-func (r *MatchRepository) ListUpcoming(ctx context.Context, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx).Where("matches.status = 'scheduled' AND matches.starts_at > ?", now)
+func (r *MatchRepository) ListUpcoming(ctx context.Context, viewerID uint64, now time.Time, f MatchFilter, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, viewerID).Where("matches.status = 'scheduled' AND matches.starts_at > ?", now)
 	if f.Venue != "" {
 		q = q.Where("matches.venue ILIKE ?", "%"+likeEscaper.Replace(f.Venue)+"%")
 	}
@@ -95,7 +95,12 @@ func (r *MatchRepository) ListUpcoming(ctx context.Context, now time.Time, f Mat
 }
 
 func (r *MatchRepository) ListByOrganizer(ctx context.Context, organizerID uint64, limit, offset int) ([]models.MatchDetails, int64, error) {
-	q := r.details(ctx).Where("matches.organizer_id = ?", organizerID)
+	q := r.details(ctx, organizerID).Where("matches.organizer_id = ?", organizerID)
+	return page(q, "matches.starts_at DESC, matches.id DESC", limit, offset)
+}
+
+func (r *MatchRepository) ListByPlayer(ctx context.Context, playerID uint64, limit, offset int) ([]models.MatchDetails, int64, error) {
+	q := r.details(ctx, playerID).Where("reg.id IS NOT NULL")
 	return page(q, "matches.starts_at DESC, matches.id DESC", limit, offset)
 }
 
@@ -153,9 +158,10 @@ func lockMatch(tx *gorm.DB, id uint64) (*models.Match, error) {
 	return &match, nil
 }
 
-const detailColumns = "matches.*, users.name AS organizer_name, signups.*"
+const detailColumns = "matches.*, users.name AS organizer_name, signups.*, " +
+	"reg.position AS my_position, reg.status AS my_status, " + waitlistPlaceSQL + " AS my_waitlist_place"
 
-func (r *MatchRepository) details(ctx context.Context) *gorm.DB {
+func (r *MatchRepository) details(ctx context.Context, viewerID uint64) *gorm.DB {
 	return r.db.WithContext(ctx).Table("matches").
 		Joins("JOIN users ON users.id = matches.organizer_id").
 		Joins(`CROSS JOIN LATERAL (
@@ -164,7 +170,8 @@ func (r *MatchRepository) details(ctx context.Context) *gorm.DB {
 			       count(*) FILTER (WHERE r.status = 'waitlisted')                              AS waitlisted
 			FROM registrations r
 			WHERE r.match_id = matches.id
-		) signups`)
+		) signups`).
+		Joins("LEFT JOIN registrations reg ON reg.match_id = matches.id AND reg.user_id = ? AND reg.status <> 'withdrawn'", viewerID)
 }
 
 func page(q *gorm.DB, order string, limit, offset int) ([]models.MatchDetails, int64, error) {
@@ -184,11 +191,7 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 func slotsSQL(position models.Position) string {
 	cases := make([]string, 0, len(models.FormatSlots))
 	for format, slots := range models.FormatSlots {
-		n := slots.Field
-		if position == models.PositionGoalkeeper {
-			n = slots.Goalkeeper
-		}
-		cases = append(cases, fmt.Sprintf("WHEN '%s' THEN %d", format, n))
+		cases = append(cases, fmt.Sprintf("WHEN '%s' THEN %d", format, slots.For(position)))
 	}
 	slices.Sort(cases)
 	return "CASE matches.format " + strings.Join(cases, " ") + " END"

@@ -13,12 +13,14 @@ export default function MatchResults({
   account,
   onEdit,
   onChanged,
+  onLogin,
 }: {
   load: (page: number) => Promise<ApiSuccess<Match[]>>
   emptyText: string
   account: Account | null
   onEdit: (match: Match) => void
   onChanged?: () => void
+  onLogin: () => void
 }) {
   const [page, setPage] = useState(1)
   const [version, setVersion] = useState(0)
@@ -69,6 +71,10 @@ export default function MatchResults({
             setVersion((v) => v + 1)
             onChanged?.()
           }}
+          onUpdated={(updated) =>
+            setResult((r) => r && { ...r, data: r.data.map((m) => (m.id === updated.id ? updated : m)) })
+          }
+          onLogin={onLogin}
         />
       ))}
       {totalPages > 1 && (

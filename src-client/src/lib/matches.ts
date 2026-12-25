@@ -5,6 +5,19 @@ export interface Slots {
   free: number
 }
 
+export type Position = 'goalkeeper' | 'field'
+
+export interface MyRegistration {
+  position: Position
+  status: 'confirmed' | 'waitlisted'
+  waitlist_place: number | null
+}
+
+export interface Participant extends MyRegistration {
+  id: number
+  user: { id: number; name: string }
+}
+
 export interface Match {
   id: number
   organizer: { id: number; name: string }
@@ -21,6 +34,7 @@ export interface Match {
   cost_per_player: number | null
   cancelled_at: string | null
   cancel_reason: string | null
+  my_registration: MyRegistration | null
 }
 
 export interface MatchInput {
@@ -53,6 +67,26 @@ export function listMatches(filters: MatchFilters, page: number): Promise<ApiSuc
 
 export function listMyMatches(page: number): Promise<ApiSuccess<Match[]>> {
   return apiGet<Match[]>(`/api/users/me/matches?page=${page}&page_size=${PAGE_SIZE}`)
+}
+
+export function listMySignUps(page: number): Promise<ApiSuccess<Match[]>> {
+  return apiGet<Match[]>(`/api/users/me/registrations?page=${page}&page_size=${PAGE_SIZE}`)
+}
+
+export async function getMatch(id: number): Promise<Match> {
+  return (await apiGet<Match>(`/api/matches/${id}`)).data
+}
+
+export async function listParticipants(matchId: number): Promise<Participant[]> {
+  return (await apiGet<Participant[]>(`/api/matches/${matchId}/registrations`)).data
+}
+
+export function joinMatch(id: number, position: Position) {
+  return apiPost<Participant>(`/api/matches/${id}/registrations`, { position })
+}
+
+export function withdrawFromMatch(id: number) {
+  return apiDelete(`/api/matches/${id}/registrations/me`)
 }
 
 export async function listCities(): Promise<string[]> {
@@ -102,4 +136,14 @@ export function matchErrorMessage(err: unknown): string {
     default:
       return 'A apărut o eroare. Încearcă din nou.'
   }
+}
+
+export function signUpErrorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.status === 409) {
+    return 'Înscrierea nu s-a putut schimba. Starea meciului a fost actualizată.'
+  }
+  if (err instanceof ApiError && err.status === 404) {
+    return 'Meciul nu mai există sau te-ai retras deja.'
+  }
+  return matchErrorMessage(err)
 }

@@ -19,3 +19,9 @@ type Registration struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+type RegistrationDetails struct {
+	Registration
+	UserName      string
+	WaitlistPlace *int
+}

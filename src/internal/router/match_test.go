@@ -38,6 +38,8 @@ type matchJSON struct {
 
 	CostPerPlayer *int    `json:"cost_per_player"`
 	CancelReason  *string `json:"cancel_reason"`
+
+	MyRegistration *registrationJSON `json:"my_registration"`
 }
 
 type matchPage struct {

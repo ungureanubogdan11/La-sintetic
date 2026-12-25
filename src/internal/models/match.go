@@ -11,6 +11,13 @@ type Slots struct {
 	Field      int
 }
 
+func (s Slots) For(position Position) int {
+	if position == PositionGoalkeeper {
+		return s.Goalkeeper
+	}
+	return s.Field
+}
+
 var FormatSlots = map[MatchFormat]Slots{
 	Format5v5: {Goalkeeper: 2, Field: 8},
 }
@@ -66,6 +73,10 @@ type MatchDetails struct {
 	ConfirmedGoalkeepers int
 	ConfirmedField       int
 	Waitlisted           int
+
+	MyPosition      *Position
+	MyStatus        *RegistrationStatus
+	MyWaitlistPlace *int
 }
 
 func (m *MatchDetails) Confirmed() int { return m.ConfirmedGoalkeepers + m.ConfirmedField }

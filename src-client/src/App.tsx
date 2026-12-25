@@ -6,7 +6,7 @@ import MatchForm from './components/MatchForm'
 import MatchResults from './components/MatchResults'
 import { ApiError } from './lib/api'
 import { fetchMe, logout, type Account } from './lib/auth'
-import { listMyMatches, type Match } from './lib/matches'
+import { listMyMatches, listMySignUps, type Match } from './lib/matches'
 import { clearToken, getToken } from './lib/token'
 
 type Session =
@@ -15,7 +15,7 @@ type Session =
   | { kind: 'member'; account: Account }
   | { kind: 'error' }
 
-type View = 'browse' | 'mine' | 'account' | 'form'
+type View = 'browse' | 'mine' | 'signups' | 'account' | 'form'
 
 export default function App() {
   const [session, setSession] = useState<Session>(() => ({
@@ -56,6 +56,10 @@ export default function App() {
     setView('form')
   }
 
+  function openLogin() {
+    setView('account')
+  }
+
   function navButton(target: View, label: string) {
     const active = view === target
     return (
@@ -81,6 +85,7 @@ export default function App() {
         </p>
         <nav className="mt-4 flex flex-wrap gap-1" aria-label="Navigare">
           {navButton('browse', 'Meciuri')}
+          {account && navButton('signups', 'Înscrierile mele')}
           {account && navButton('mine', 'Meciurile mele')}
           {account && navButton('form', 'Meci nou')}
           {session.kind !== 'loading' && navButton('account', account ? 'Contul meu' : 'Intră în cont')}
@@ -88,7 +93,22 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-        {view === 'browse' && <MatchBrowser account={account} onEdit={openForm} />}
+        {view === 'browse' && (
+          <MatchBrowser account={account} onEdit={openForm} onLogin={openLogin} />
+        )}
+
+        {view === 'signups' && account && (
+          <>
+            <h2 className="mb-4 text-lg font-semibold">Înscrierile mele</h2>
+            <MatchResults
+              load={listMySignUps}
+              emptyText="Nu ești pe lista niciunui meci."
+              account={account}
+              onEdit={openForm}
+              onLogin={openLogin}
+            />
+          </>
+        )}
 
         {view === 'mine' && account && (
           <>
@@ -98,6 +118,7 @@ export default function App() {
               emptyText="Nu ai organizat încă niciun meci."
               account={account}
               onEdit={openForm}
+              onLogin={openLogin}
             />
           </>
         )}

@@ -2,7 +2,10 @@ import { useState } from 'react'
 import { formatDay, formatLei, formatTime } from '../lib/format'
 import { cancelMatch, deleteMatch, matchErrorMessage, type Match, type Slots } from '../lib/matches'
 import type { Account } from '../lib/auth'
+import { actionClass, dangerClass } from './buttons'
 import { inputClass } from './Field'
+import Participants from './Participants'
+import SignUp from './SignUp'
 
 const STATES: Record<Match['state'], { label: string; className: string }> = {
   upcoming: { label: 'Urmează', className: 'bg-emerald-100 text-emerald-800' },
@@ -10,10 +13,6 @@ const STATES: Record<Match['state'], { label: string; className: string }> = {
   completed: { label: 'Încheiat', className: 'bg-slate-200 text-slate-700' },
   cancelled: { label: 'Anulat', className: 'bg-red-100 text-red-800' },
 }
-
-const actionClass = 'rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium hover:bg-slate-50'
-const dangerClass =
-  'rounded-lg bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800 disabled:opacity-60'
 
 function SlotCount({ label, slots }: { label: string; slots: Slots }) {
   return (
@@ -31,13 +30,18 @@ export default function MatchCard({
   account,
   onEdit,
   onChanged,
+  onUpdated,
+  onLogin,
 }: {
   match: Match
   account: Account | null
   onEdit: (match: Match) => void
   onChanged: () => void
+  onUpdated: (match: Match) => void
+  onLogin: () => void
 }) {
   const [confirming, setConfirming] = useState<'cancel' | 'delete' | null>(null)
+  const [showParticipants, setShowParticipants] = useState(false)
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,6 +108,22 @@ export default function MatchCard({
       </dl>
       {match.waitlisted > 0 && (
         <p className="mt-2 text-sm text-slate-500">În așteptare: {match.waitlisted}</p>
+      )}
+
+      {isUpcoming && <SignUp match={match} account={account} onLogin={onLogin} onUpdated={onUpdated} />}
+
+      {account && (
+        <div className="mt-3">
+          <button
+            type="button"
+            aria-expanded={showParticipants}
+            className="text-sm font-medium text-emerald-700 hover:underline"
+            onClick={() => setShowParticipants(!showParticipants)}
+          >
+            {showParticipants ? 'Ascunde participanții' : 'Vezi participanții'}
+          </button>
+          {showParticipants && <Participants match={match} />}
+        </div>
       )}
 
       {confirming === null && ((canManage && isUpcoming) || canDelete) && (

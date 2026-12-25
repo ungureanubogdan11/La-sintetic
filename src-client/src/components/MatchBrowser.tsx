@@ -17,9 +17,11 @@ const INITIAL: MatchFilters = {
 export default function MatchBrowser({
   account,
   onEdit,
+  onLogin,
 }: {
   account: Account | null
   onEdit: (match: Match) => void
+  onLogin: () => void
 }) {
   const [filters, setFilters] = useState(INITIAL)
   const [cities, setCities] = useState<string[]>([])
@@ -114,6 +116,7 @@ export default function MatchBrowser({
         account={account}
         onEdit={onEdit}
         onChanged={loadCities}
+        onLogin={onLogin}
       />
     </>
   )
