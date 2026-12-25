@@ -1,62 +1,128 @@
 import { useEffect, useState } from 'react'
 import AccountPanel from './components/AccountPanel'
 import AuthForm from './components/AuthForm'
+import MatchBrowser from './components/MatchBrowser'
+import MatchForm from './components/MatchForm'
+import MatchResults from './components/MatchResults'
 import { ApiError } from './lib/api'
 import { fetchMe, logout, type Account } from './lib/auth'
+import { listMyMatches, type Match } from './lib/matches'
 import { clearToken, getToken } from './lib/token'
 
-type State =
+type Session =
   | { kind: 'loading' }
   | { kind: 'guest' }
   | { kind: 'member'; account: Account }
   | { kind: 'error' }
 
+type View = 'browse' | 'mine' | 'account' | 'form'
+
 export default function App() {
-  const [state, setState] = useState<State>(() => ({ kind: getToken() ? 'loading' : 'guest' }))
+  const [session, setSession] = useState<Session>(() => ({
+    kind: getToken() ? 'loading' : 'guest',
+  }))
+  const [view, setView] = useState<View>('browse')
+  const [editing, setEditing] = useState<Match | undefined>()
+  const account = session.kind === 'member' ? session.account : null
 
   // Restore the session after a page reload. Only a 401 means the token is no longer good.
   useEffect(() => {
     if (!getToken()) return
     fetchMe()
-      .then((account) => setState({ kind: 'member', account }))
+      .then((account) => setSession({ kind: 'member', account }))
       .catch((err: unknown) => {
         if (err instanceof ApiError && err.status === 401) {
           clearToken()
-          setState({ kind: 'guest' })
+          setSession({ kind: 'guest' })
         } else {
-          setState({ kind: 'error' })
+          setSession({ kind: 'error' })
         }
       })
   }, [])
 
+  function handleLogin(account: Account) {
+    setSession({ kind: 'member', account })
+    setView('browse')
+  }
+
   function handleLogout() {
     void logout()
-    setState({ kind: 'guest' })
+    setSession({ kind: 'guest' })
+    setView('browse')
+  }
+
+  function openForm(match?: Match) {
+    setEditing(match)
+    setView('form')
+  }
+
+  function navButton(target: View, label: string) {
+    const active = view === target
+    return (
+      <button
+        type="button"
+        aria-current={active ? 'page' : undefined}
+        onClick={() => (target === 'form' ? openForm() : setView(target))}
+        className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+          active ? 'bg-emerald-700 text-white' : 'hover:bg-slate-200'
+        }`}
+      >
+        {label}
+      </button>
+    )
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-50 p-6 text-slate-800">
-      <div className="w-full max-w-sm">
+    <div className="min-h-screen bg-slate-50 text-slate-800">
+      <header className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
         <h1 className="text-2xl font-semibold text-emerald-700">La Sintetic</h1>
         <p className="mt-1 text-sm text-slate-500">
           Organizarea meciurilor de fotbal pe teren sintetic
         </p>
+        <nav className="mt-4 flex flex-wrap gap-1" aria-label="Navigare">
+          {navButton('browse', 'Meciuri')}
+          {account && navButton('mine', 'Meciurile mele')}
+          {account && navButton('form', 'Meci nou')}
+          {session.kind !== 'loading' && navButton('account', account ? 'Contul meu' : 'Intră în cont')}
+        </nav>
+      </header>
 
-        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          {state.kind === 'loading' && <p className="text-sm text-slate-500">Se încarcă…</p>}
-          {state.kind === 'error' && (
-            <p role="alert" className="text-sm text-red-700">
-              Serverul nu poate fi contactat. Reîncarcă pagina.
-            </p>
-          )}
-          {state.kind === 'guest' && (
-            <AuthForm onSuccess={(account) => setState({ kind: 'member', account })} />
-          )}
-          {state.kind === 'member' && (
-            <AccountPanel account={state.account} onLogout={handleLogout} />
-          )}
-        </section>
-      </div>
-    </main>
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+        {view === 'browse' && <MatchBrowser account={account} onEdit={openForm} />}
+
+        {view === 'mine' && account && (
+          <>
+            <h2 className="mb-4 text-lg font-semibold">Meciurile mele</h2>
+            <MatchResults
+              load={listMyMatches}
+              emptyText="Nu ai organizat încă niciun meci."
+              account={account}
+              onEdit={openForm}
+            />
+          </>
+        )}
+
+        {view === 'form' && account && (
+          <MatchForm
+            key={editing?.id ?? 'new'}
+            match={editing}
+            onDone={() => setView('mine')}
+            onCancel={() => setView('mine')}
+          />
+        )}
+
+        {view === 'account' && (
+          <section className="mx-auto max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            {session.kind === 'error' && (
+              <p role="alert" className="text-sm text-red-700">
+                Serverul nu poate fi contactat. Reîncarcă pagina.
+              </p>
+            )}
+            {session.kind === 'guest' && <AuthForm onSuccess={handleLogin} />}
+            {account && <AccountPanel account={account} onLogout={handleLogout} />}
+          </section>
+        )}
+      </main>
+    </div>
   )
 }

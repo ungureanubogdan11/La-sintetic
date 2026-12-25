@@ -22,6 +22,10 @@ func New(cfg config.Config, db *gorm.DB) (*gin.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
+	matches, err := handlers.NewMatchHandler(services.NewMatchService(repositories.NewMatchRepository(db)), auth)
+	if err != nil {
+		return nil, err
+	}
 
 	r := gin.New()
 	r.Use(gin.Logger(), middleware.Recovery())
@@ -36,6 +40,7 @@ func New(cfg config.Config, db *gorm.DB) (*gin.Engine, error) {
 	api := r.Group("/api")
 	handlers.NewHealthHandler(db).Register(api)
 	handlers.NewAuthHandler(auth).Register(api)
+	matches.Register(api)
 
 	return r, nil
 }

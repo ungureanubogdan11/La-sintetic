@@ -56,7 +56,7 @@ func newAPI(t *testing.T) (http.Handler, *gorm.DB) {
 	return api, db
 }
 
-func call(t *testing.T, api http.Handler, method, path, body, token string, wantStatus int) response {
+func send(t *testing.T, api http.Handler, method, path, body, token string, wantStatus int) string {
 	t.Helper()
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	if token != "" {
@@ -68,12 +68,17 @@ func call(t *testing.T, api http.Handler, method, path, body, token string, want
 	if rec.Code != wantStatus {
 		t.Fatalf("%s %s: status %d, want %d; body: %s", method, path, rec.Code, wantStatus, rec.Body)
 	}
-	res := response{raw: rec.Body.String()}
+	return rec.Body.String()
+}
+
+func call(t *testing.T, api http.Handler, method, path, body, token string, wantStatus int) response {
+	t.Helper()
+	res := response{raw: send(t, api, method, path, body, token, wantStatus)}
 	if wantStatus == http.StatusNoContent {
 		return res
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
-		t.Fatalf("%s %s: %v; body: %s", method, path, err, rec.Body)
+	if err := json.Unmarshal([]byte(res.raw), &res); err != nil {
+		t.Fatalf("%s %s: %v; body: %s", method, path, err, res.raw)
 	}
 	return res
 }

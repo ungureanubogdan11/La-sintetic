@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type InputHTMLAttributes } from 'react'
+import { useState, type FormEvent } from 'react'
 import { ApiError } from '../lib/api'
 import { login, register, type Account } from '../lib/auth'
+import Field from './Field'
 
 type Mode = 'login' | 'register'
 
@@ -24,19 +25,6 @@ function errorMessage(err: unknown): string {
     default:
       return 'A apărut o eroare. Încearcă din nou.'
   }
-}
-
-function Field({ label, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className="block text-sm font-medium">
-      {label}
-      <input
-        required
-        className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal focus:border-emerald-600 focus:outline-2 focus:outline-emerald-600/30"
-        {...input}
-      />
-    </label>
-  )
 }
 
 export default function AuthForm({ onSuccess }: { onSuccess: (account: Account) => void }) {

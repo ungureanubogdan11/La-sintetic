@@ -1,4 +1,14 @@
+# 2026-12-25
+
+- added SQL injection test for the match list (`TestListMatchesSQLInjection`)
+
 # 2026-12-24
+
+- added matches API: list with filters, sorting and paging, details, create, edit, cancel, delete
+  - `GET /api/users/me/matches` and `GET /api/cities`
+  - only the organizer or an admin can manage a match; organizers cannot delete one that has sign-ups
+  - free slots and cost per player are computed from `registrations` (sign-up endpoints come next)
+- added match pages in `src-client/`: browse, my matches, create / edit form
 
 - added CI (GitHub Actions): backend, database and frontend checks, plus `src/migrations/tests/schema_test.sql`
 - added JWT auth: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`

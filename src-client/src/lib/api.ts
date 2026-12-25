@@ -67,12 +67,24 @@ export function apiGet<T>(path: string): Promise<ApiSuccess<T>> {
   return request<T>(path)
 }
 
-export function apiPost<T>(path: string, body?: unknown): Promise<ApiSuccess<T>> {
+function send<T>(method: string, path: string, body?: unknown): Promise<ApiSuccess<T>> {
   return request<T>(path, {
-    method: 'POST',
+    method,
     ...(body !== undefined && {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }),
   })
+}
+
+export function apiPost<T>(path: string, body?: unknown): Promise<ApiSuccess<T>> {
+  return send<T>('POST', path, body)
+}
+
+export function apiPatch<T>(path: string, body: unknown): Promise<ApiSuccess<T>> {
+  return send<T>('PATCH', path, body)
+}
+
+export function apiDelete(path: string): Promise<ApiSuccess<void>> {
+  return send<void>('DELETE', path)
 }
